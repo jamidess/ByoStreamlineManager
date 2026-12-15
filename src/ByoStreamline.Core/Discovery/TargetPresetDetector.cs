@@ -42,7 +42,7 @@ public static class TargetPresetDetector
                 seenPaths,
                 localAppData,
                 appFolderName: "WildfireOS_x64",
-                label: "Wildfire OpenSim Beta",
+                label: "Wildfire Beta",
                 sourceHint: @"%LOCALAPPDATA%\WildfireOS_x64\plugins\streamline\");
 
             AddWildfirePreset(

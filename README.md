@@ -14,7 +14,7 @@ An independent, MIT-licensed Windows x64 desktop utility for verifying and manag
 
 - **Generic target folder + quick presets:** Pick any local target folder, or jump to auto-detected BYO folders:
   - `%WILDFIRE_STREAMLINE_PLUGIN_DIR%` (when set)
-  - `%LOCALAPPDATA%\WildfireOS_x64\plugins\streamline\` (Wildfire OpenSim Beta)
+  - `%LOCALAPPDATA%\WildfireOS_x64\plugins\streamline\` (Wildfire Beta)
   - `%LOCALAPPDATA%\Wildfire_x64\plugins\streamline\` (Wildfire Standard)
 - **Three user-initiated sources:**
   1. **Local folder or ZIP archive (offline-friendly):** Scans a local folder or manually downloaded SDK `.zip` archive, prioritizing release x64 paths (`bin/x64/`, `lib/Windows_x86_64/rel/`) over `dev/` or `development/` folders.
