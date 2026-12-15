@@ -6,6 +6,7 @@
         xmlns:vm="clr-namespace:ByoStreamline.App.ViewModels"
         mc:Ignorable="d"
         Title="BYO Streamline Manager (Windows x64)"
+        Icon="pack://application:,,,/Assets/app.ico"
         Width="1060"
         Height="780"
         MinWidth="900"
@@ -28,16 +29,29 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0">
-                <TextBlock Text="BYO Streamline Manager"
-                           FontSize="20"
-                           FontWeight="SemiBold" />
-                <TextBlock Text="Independent open-source utility (MIT) for verifying and managing user-supplied NVIDIA-signed Streamline v2 &amp; DLSS x64 DLLs. No binaries are bundled or redistributed."
-                           FontSize="12"
-                           Opacity="0.78"
-                           TextWrapping="Wrap"
-                           Margin="0,2,12,0" />
-            </StackPanel>
+            <Grid Grid.Column="0" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Grid.Column="0"
+                       Source="pack://application:,,,/Assets/app.ico"
+                       Width="40"
+                       Height="40"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="BYO Streamline Manager"
+                               FontSize="20"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="Independent open-source utility (MIT) for verifying and managing user-supplied NVIDIA-signed Streamline v2 &amp; DLSS x64 DLLs. No binaries are bundled or redistributed."
+                               FontSize="12"
+                               Opacity="0.78"
+                               TextWrapping="Wrap"
+                               Margin="0,2,12,0" />
+                </StackPanel>
+            </Grid>
 
             <Border Grid.Column="1"
                     VerticalAlignment="Center"
