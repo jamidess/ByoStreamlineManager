@@ -1,0 +1,41 @@
+﻿<Application x:Class="ByoStreamline.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:ByoStreamline.App.Converters"
+             ThemeMode="System">
+    <Application.Resources>
+        <ResourceDictionary>
+            <conv:BooleanToVisibilityConverterEx x:Key="BoolToVis" />
+            <conv:BooleanToVisibilityConverterEx x:Key="InverseBoolToVis" Invert="True" />
+            <conv:InverseBooleanConverter x:Key="InverseBool" />
+            <conv:StringNotEmptyToVisibilityConverter x:Key="StringToVis" />
+            <conv:DllStateToBackgroundBrushConverter x:Key="DllStateBg" />
+            <conv:DllStateToForegroundBrushConverter x:Key="DllStateFg" />
+            <conv:ReadinessToBackgroundBrushConverter x:Key="ReadinessBg" />
+            <conv:ReadinessToForegroundBrushConverter x:Key="ReadinessFg" />
+
+            <!-- Subtle neutral surfaces that adapt cleanly to both Windows Light & Dark modes -->
+            <SolidColorBrush x:Key="SubtleCardBackgroundBrush" Color="#0C808080" />
+            <SolidColorBrush x:Key="SubtleCardBorderBrush" Color="#28808080" />
+            <SolidColorBrush x:Key="MutedForegroundBrush" Color="#99808080" />
+            <SolidColorBrush x:Key="AmberBannerBgBrush" Color="#22F59E0B" />
+            <SolidColorBrush x:Key="AmberBannerBorderBrush" Color="#88F59E0B" />
+            <SolidColorBrush x:Key="RedBannerBgBrush" Color="#22EF4444" />
+            <SolidColorBrush x:Key="RedBannerBorderBrush" Color="#88EF4444" />
+
+            <Style x:Key="SectionCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource SubtleCardBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource SubtleCardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="14,12" />
+            </Style>
+
+            <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,0,0,8" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify zero proprietary NVIDIA binaries in repository
+        shell: pwsh
+        run: |
+          $forbidden = Get-ChildItem -Recurse -File | Where-Object {
+            $_.FullName -notmatch '\\\.git\\' -and (
+              $_.Name -like 'sl.*.dll' -or
+              $_.Name -like 'sl_*.dll' -or
+              $_.Name -like 'nvngx_*.dll' -or
+              $_.Extension -eq '.zip'
+            )
+          }
+          if ($forbidden) {
+            Write-Error ("Forbidden binary/archive files found in repository:`n" + ($forbidden.FullName -join "`n"))
+            exit 1
+          }
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build & Run Unit Tests
+        run: dotnet test ByoStreamline.sln -c Release --verbosity normal
+
+      - name: Publish standalone single-file win-x64 EXE
+        run: dotnet publish src/ByoStreamline.App/ByoStreamline.App.csproj -p:PublishProfile=win-x64-singlefile
+
+      - name: Publish framework-dependent single-file win-x64 EXE
+        run: dotnet publish src/ByoStreamline.App/ByoStreamline.App.csproj -p:PublishProfile=win-x64-fdd
+
+      - name: Prepare release artifacts & SHA-256 checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
+          Copy-Item "publish/win-x64-standalone/ByoStreamlineManager.exe" "release-artifacts/ByoStreamlineManager-win-x64-standalone.exe"
+          Copy-Item "publish/win-x64-fdd/ByoStreamlineManager.exe" "release-artifacts/ByoStreamlineManager-win-x64-net10.exe"
+
+          $files = Get-ChildItem "release-artifacts/*.exe" | Sort-Object Name
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)"
+          }
+          Set-Content -Path "release-artifacts/SHA256SUMS.txt" -Value $lines -Encoding ascii
+          Get-Content "release-artifacts/SHA256SUMS.txt"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag_name || github.ref_name }}
+        shell: pwsh
+        run: |
+          $notesLines = @(
+            "### BYO Streamline Manager $env:TAG_NAME (Windows x64)",
+            "",
+            "- **ByoStreamlineManager-win-x64-standalone.exe** — Standalone single-file executable (no .NET runtime required).",
+            "- **ByoStreamlineManager-win-x64-net10.exe** — Lightweight single-file executable (requires .NET 10 Desktop Runtime).",
+            "- **SHA256SUMS.txt** — SHA-256 verification hashes for both builds.",
+            "",
+            "> **Zero-Redistribution Notice:** No NVIDIA DLLs or SDK binaries are bundled or redistributed in this release. All binaries are supplied locally by the user or fetched directly from NVIDIA's official GitHub releases upon explicit user confirmation."
+          )
+          Set-Content -Path "release-artifacts/RELEASE_NOTES.md" -Value $notesLines -Encoding utf8
+
+          gh release create "$env:TAG_NAME" `
+            "release-artifacts/ByoStreamlineManager-win-x64-standalone.exe" `
+            "release-artifacts/ByoStreamlineManager-win-x64-net10.exe" `
+            "release-artifacts/SHA256SUMS.txt" `
+            --title "BYO Streamline Manager $env:TAG_NAME" `
+            --notes-file "release-artifacts/RELEASE_NOTES.md" `
+            --generate-notes
