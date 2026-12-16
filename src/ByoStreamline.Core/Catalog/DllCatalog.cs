@@ -266,4 +266,30 @@ public static class DllCatalog
         ]),
         _ => ExpandFeatureDependencies([FeatureId.Base]),
     };
+
+    /// <summary>
+    /// Identifies which built-in preset matches an arbitrary feature selection (or Custom if none matches).
+    /// </summary>
+    public static FeaturePreset DetectMatchingPreset(IEnumerable<FeatureId> selectedFeatures)
+    {
+        var expanded = ExpandFeatureDependencies(selectedFeatures);
+
+        FeaturePreset[] presets =
+        [
+            FeaturePreset.Rtx4050Full,
+            FeaturePreset.Rtx2030Recommended,
+            FeaturePreset.ReflexOnly,
+            FeaturePreset.DlssSuperResolutionOnly,
+        ];
+
+        foreach (var preset in presets)
+        {
+            if (expanded.SetEquals(GetPresetFeatures(preset)))
+            {
+                return preset;
+            }
+        }
+
+        return FeaturePreset.Custom;
+    }
 }

@@ -29,4 +29,5 @@ public sealed record SystemHardwareHint(
     IReadOnlyList<string> GpuNames,
     bool HasNvidiaGpu,
     bool? HardwareAcceleratedGpuSchedulingEnabled,
-    string SummaryText);
+    string SummaryText,
+    FeaturePreset? RecommendedPreset = null);

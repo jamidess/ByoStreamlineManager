@@ -84,4 +84,14 @@ public sealed class DllCatalogTests
 
         Assert.Equal(10, rtx4050Dlls.Count);
     }
+
+    [Fact]
+    public void DetectMatchingPreset_RecognizesAllGpuPresetsAndCustomCombinations()
+    {
+        Assert.Equal(FeaturePreset.Rtx4050Full, DllCatalog.DetectMatchingPreset(DllCatalog.GetPresetFeatures(FeaturePreset.Rtx4050Full)));
+        Assert.Equal(FeaturePreset.Rtx2030Recommended, DllCatalog.DetectMatchingPreset(DllCatalog.GetPresetFeatures(FeaturePreset.Rtx2030Recommended)));
+        Assert.Equal(FeaturePreset.ReflexOnly, DllCatalog.DetectMatchingPreset(DllCatalog.GetPresetFeatures(FeaturePreset.ReflexOnly)));
+        Assert.Equal(FeaturePreset.DlssSuperResolutionOnly, DllCatalog.DetectMatchingPreset(DllCatalog.GetPresetFeatures(FeaturePreset.DlssSuperResolutionOnly)));
+        Assert.Equal(FeaturePreset.Custom, DllCatalog.DetectMatchingPreset([FeatureId.Base, FeatureId.DlssRayReconstruction]));
+    }
 }

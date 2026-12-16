@@ -202,7 +202,7 @@
             </StackPanel>
         </Border>
 
-        <!-- Feature Package Selection & Installed Completeness -->
+        <!-- GPU Selection (Simple Default) + Collapsible Advanced Feature Overrides -->
         <Border Grid.Row="2" Style="{StaticResource SectionCardStyle}" Margin="0,0,0,10">
             <StackPanel>
                 <Grid Margin="0,0,0,8">
@@ -211,63 +211,144 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="Features to Install" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding SelectedPackageSummary}"
+                        <TextBlock Text="Select Your Graphics Card" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="Pick your NVIDIA GPU family — the right DLL package is chosen automatically."
                                    FontSize="12"
-                                   Opacity="0.78"
-                                   Margin="12,0,0,0"
+                                   Opacity="0.72"
+                                   Margin="10,0,0,0"
                                    VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Button Content="RTX 20 / 30 (No FG)"
-                                Command="{Binding ApplyFeaturePresetCommand}"
-                                CommandParameter="RTX2030"
-                                Padding="10,4"
-                                FontSize="12"
-                                Margin="0,0,6,0"
-                                ToolTip="Base + DLSS SR/DLAA + Ray Reconstruction + Reflex (8 DLLs)" />
-                        <Button Content="RTX 40 / 50 Full"
-                                Command="{Binding ApplyFeaturePresetCommand}"
-                                CommandParameter="RTX4050"
-                                Padding="10,4"
-                                FontSize="12"
-                                Margin="0,0,6,0"
-                                ToolTip="All 5 feature groups including Frame Generation (10 DLLs)" />
-                        <Button Content="DLSS SR Only"
-                                Command="{Binding ApplyFeaturePresetCommand}"
-                                CommandParameter="SR"
-                                Padding="10,4"
-                                FontSize="12"
-                                ToolTip="Base + DLSS Super Resolution &amp; DLAA (4 DLLs)" />
-                    </StackPanel>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding SelectedPackageSummary}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Opacity="0.82"
+                               VerticalAlignment="Center" />
                 </Grid>
 
-                <!-- Feature Checkboxes -->
-                <WrapPanel Margin="0,0,0,10">
-                    <CheckBox Content="Base (Always required — RTX)"
-                              IsChecked="True"
-                              IsEnabled="False"
-                              Margin="0,0,18,6" />
-                    <CheckBox Content="DLSS Super Resolution &amp; DLAA (RTX 20–50)"
-                              IsChecked="{Binding IncludeDlssSr}"
-                              Margin="0,0,18,6" />
-                    <CheckBox Content="DLSS Ray Reconstruction (RTX 20–50)"
-                              IsChecked="{Binding IncludeDlssRr}"
-                              Margin="0,0,18,6" />
-                    <CheckBox Content="NVIDIA Reflex (GTX 900+ / RTX)"
-                              IsChecked="{Binding IncludeReflex}"
-                              IsEnabled="{Binding IsReflexLockedByFg, Converter={StaticResource InverseBool}}"
-                              ToolTip="Required automatically when DLSS Frame Generation is selected."
-                              Margin="0,0,18,6" />
-                    <CheckBox Content="DLSS Frame Generation (RTX 40 / 50 + HAGS)"
-                              IsChecked="{Binding IncludeDlssFg}"
-                              Margin="0,0,0,6" />
-                </WrapPanel>
+                <!-- 3 Clean GPU Family Cards -->
+                <UniformGrid Columns="3" Margin="0,0,0,8">
+                    <RadioButton GroupName="GpuTierGroup"
+                                 Style="{StaticResource GpuCardRadioButtonStyle}"
+                                 IsChecked="{Binding IsRtx4050Selected, Mode=TwoWay}"
+                                 Margin="0,0,8,0">
+                        <StackPanel>
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock Text="GeForce RTX 40 / 50" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Border Visibility="{Binding IsRtx4050Recommended, Converter={StaticResource BoolToVis}}"
+                                        Background="{StaticResource GreenPillBgBrush}"
+                                        CornerRadius="8"
+                                        Padding="6,1"
+                                        Margin="6,0,0,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
+                                </Border>
+                            </WrapPanel>
+                            <TextBlock Text="Full package: DLSS, DLAA, Ray Reconstruction, Reflex &amp; Frame Generation (10 DLLs)"
+                                       FontSize="11.5"
+                                       Opacity="0.76"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton GroupName="GpuTierGroup"
+                                 Style="{StaticResource GpuCardRadioButtonStyle}"
+                                 IsChecked="{Binding IsRtx2030Selected, Mode=TwoWay}"
+                                 Margin="4,0,4,0">
+                        <StackPanel>
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock Text="GeForce RTX 20 / 30" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Border Visibility="{Binding IsRtx2030Recommended, Converter={StaticResource BoolToVis}}"
+                                        Background="{StaticResource GreenPillBgBrush}"
+                                        CornerRadius="8"
+                                        Padding="6,1"
+                                        Margin="6,0,0,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
+                                </Border>
+                            </WrapPanel>
+                            <TextBlock Text="DLSS, DLAA, Ray Reconstruction &amp; Reflex — without Frame Generation (8 DLLs)"
+                                       FontSize="11.5"
+                                       Opacity="0.76"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton GroupName="GpuTierGroup"
+                                 Style="{StaticResource GpuCardRadioButtonStyle}"
+                                 IsChecked="{Binding IsGtxSelected, Mode=TwoWay}"
+                                 Margin="8,0,0,0">
+                        <StackPanel>
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock Text="GeForce GTX 900 / 10 / 16" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Border Visibility="{Binding IsGtxRecommended, Converter={StaticResource BoolToVis}}"
+                                        Background="{StaticResource GreenPillBgBrush}"
+                                        CornerRadius="8"
+                                        Padding="6,1"
+                                        Margin="6,0,0,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
+                                </Border>
+                            </WrapPanel>
+                            <TextBlock Text="NVIDIA Reflex Low Latency only — no DLSS features (4 DLLs)"
+                                       FontSize="11.5"
+                                       Opacity="0.76"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                    </RadioButton>
+                </UniformGrid>
+
+                <!-- Collapsible Advanced Custom Feature Checkboxes (hidden by default) -->
+                <Expander Header="{Binding AdvancedExpanderHeader}"
+                          IsExpanded="{Binding IsAdvancedExpanded}"
+                          FontSize="12"
+                          Margin="0,0,0,8">
+                    <Border Background="{StaticResource SubtleCardBackgroundBrush}"
+                            BorderBrush="{StaticResource SubtleCardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="10,8"
+                            Margin="0,6,0,0">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,6">
+                                <CheckBox Content="Base (Always required)"
+                                          IsChecked="True"
+                                          IsEnabled="False"
+                                          Margin="0,0,16,6" />
+                                <CheckBox Content="DLSS Super Resolution &amp; DLAA (RTX 20–50)"
+                                          IsChecked="{Binding IncludeDlssSr}"
+                                          Margin="0,0,16,6" />
+                                <CheckBox Content="DLSS Ray Reconstruction (RTX 20–50)"
+                                          IsChecked="{Binding IncludeDlssRr}"
+                                          Margin="0,0,16,6" />
+                                <CheckBox Content="NVIDIA Reflex (GTX 900+ / RTX)"
+                                          IsChecked="{Binding IncludeReflex}"
+                                          IsEnabled="{Binding IsReflexLockedByFg, Converter={StaticResource InverseBool}}"
+                                          ToolTip="Required automatically when DLSS Frame Generation is selected."
+                                          Margin="0,0,16,6" />
+                                <CheckBox Content="DLSS Frame Generation (RTX 40 / 50 + HAGS)"
+                                          IsChecked="{Binding IncludeDlssFg}"
+                                          Margin="0,0,0,6" />
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Minimal: DLSS SR / DLAA Only (4 DLLs)"
+                                        Command="{Binding ApplyFeaturePresetCommand}"
+                                        CommandParameter="SR"
+                                        Padding="10,3"
+                                        FontSize="11.5"
+                                        ToolTip="Base + DLSS Super Resolution &amp; DLAA only (4 DLLs)" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Expander>
 
                 <!-- Live Feature Readiness Badges -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Installed feature readiness:"
+                    <TextBlock Text="Installed status:"
                                FontSize="12"
                                Opacity="0.78"
                                VerticalAlignment="Center"

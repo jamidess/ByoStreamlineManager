@@ -22,6 +22,11 @@
             <SolidColorBrush x:Key="AmberBannerBorderBrush" Color="#88F59E0B" />
             <SolidColorBrush x:Key="RedBannerBgBrush" Color="#22EF4444" />
             <SolidColorBrush x:Key="RedBannerBorderBrush" Color="#88EF4444" />
+            <SolidColorBrush x:Key="GreenPillBgBrush" Color="#2822C55E" />
+            <SolidColorBrush x:Key="GreenPillFgBrush" Color="#FF16A34A" />
+            <SolidColorBrush x:Key="CardHoverBgBrush" Color="#16808080" />
+            <SolidColorBrush x:Key="CardSelectedBgBrush" Color="#182563EB" />
+            <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#FF2563EB" />
 
             <Style x:Key="SectionCardStyle" TargetType="Border">
                 <Setter Property="Background" Value="{StaticResource SubtleCardBackgroundBrush}" />
@@ -35,6 +40,60 @@
                 <Setter Property="FontSize" Value="13" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Margin" Value="0,0,0,8" />
+            </Style>
+
+            <!-- Selectable GPU tier card styled for both Windows 11 Light & Dark modes -->
+            <Style x:Key="GpuCardRadioButtonStyle" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="CardBorder"
+                                    Background="{StaticResource SubtleCardBackgroundBrush}"
+                                    BorderBrush="{StaticResource SubtleCardBorderBrush}"
+                                    BorderThickness="1.5"
+                                    CornerRadius="8"
+                                    Padding="12,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Grid Grid.Column="0" Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,10,0">
+                                        <Ellipse x:Name="RadioOuter"
+                                                 Stroke="{StaticResource MutedForegroundBrush}"
+                                                 StrokeThickness="1.5"
+                                                 Fill="Transparent" />
+                                        <Ellipse x:Name="RadioInner"
+                                                 Width="8"
+                                                 Height="8"
+                                                 Fill="White"
+                                                 Visibility="Collapsed" />
+                                    </Grid>
+
+                                    <ContentPresenter Grid.Column="1"
+                                                      HorizontalAlignment="Stretch"
+                                                      VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="CardBorder" Property="Background" Value="{StaticResource CardHoverBgBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="CardBorder" Property="Background" Value="{StaticResource CardSelectedBgBrush}" />
+                                    <Setter TargetName="CardBorder" Property="BorderBrush" Value="{StaticResource CardSelectedBorderBrush}" />
+                                    <Setter TargetName="RadioOuter" Property="Fill" Value="{StaticResource CardSelectedBorderBrush}" />
+                                    <Setter TargetName="RadioOuter" Property="Stroke" Value="{StaticResource CardSelectedBorderBrush}" />
+                                    <Setter TargetName="RadioInner" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

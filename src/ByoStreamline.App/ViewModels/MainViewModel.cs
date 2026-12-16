@@ -24,6 +24,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly LocalGameScanner _gameScanner;
 
     private bool _suppressPresetUpdates;
+    private bool _userHasChosenSelection;
 
     public ObservableCollection<TargetPreset> Presets { get; } = [];
     public ObservableCollection<DllRowViewModel> DllRows { get; } = [];
@@ -49,6 +50,30 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isReflexLockedByFg;
+
+    [ObservableProperty]
+    private bool _isRtx4050Selected;
+
+    [ObservableProperty]
+    private bool _isRtx2030Selected = true;
+
+    [ObservableProperty]
+    private bool _isGtxSelected;
+
+    [ObservableProperty]
+    private bool _isRtx4050Recommended;
+
+    [ObservableProperty]
+    private bool _isRtx2030Recommended;
+
+    [ObservableProperty]
+    private bool _isGtxRecommended;
+
+    [ObservableProperty]
+    private bool _isAdvancedExpanded;
+
+    [ObservableProperty]
+    private string _advancedExpanderHeader = "Advanced: Customize individual features";
 
     [ObservableProperty]
     private string _selectedPackageSummary = string.Empty;
@@ -114,12 +139,26 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 if (t.Status == TaskStatus.RanToCompletion)
                 {
-                    Application.Current?.Dispatcher.Invoke(() => HardwareHintText = t.Result.SummaryText);
+                    Application.Current?.Dispatcher.Invoke(() => ApplyHardwareHint(t.Result));
                 }
             },
             TaskScheduler.Default);
 
         _ = RefreshStatusAsync();
+    }
+
+    private void ApplyHardwareHint(SystemHardwareHint hint)
+    {
+        HardwareHintText = hint.SummaryText;
+        IsRtx4050Recommended = hint.RecommendedPreset == FeaturePreset.Rtx4050Full;
+        IsRtx2030Recommended = hint.RecommendedPreset == FeaturePreset.Rtx2030Recommended;
+        IsGtxRecommended = hint.RecommendedPreset == FeaturePreset.ReflexOnly;
+
+        // Auto-select the matching GPU package at startup unless the user has already picked one.
+        if (!_userHasChosenSelection && hint.RecommendedPreset.HasValue)
+        {
+            ApplyFeaturePresetInternal(hint.RecommendedPreset.Value, markUserChoice: false);
+        }
     }
 
     partial void OnIncludeDlssSrChanged(bool value) => OnFeatureSelectionChanged();
@@ -153,8 +192,51 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        _userHasChosenSelection = true;
+        SyncPresetRadioState();
         UpdatePackageSelectionSummary();
         UpdateRowSelectionFlags();
+    }
+
+    partial void OnIsRtx4050SelectedChanged(bool value)
+    {
+        if (value && !_suppressPresetUpdates)
+        {
+            ApplyFeaturePresetInternal(FeaturePreset.Rtx4050Full, markUserChoice: true);
+        }
+    }
+
+    partial void OnIsRtx2030SelectedChanged(bool value)
+    {
+        if (value && !_suppressPresetUpdates)
+        {
+            ApplyFeaturePresetInternal(FeaturePreset.Rtx2030Recommended, markUserChoice: true);
+        }
+    }
+
+    partial void OnIsGtxSelectedChanged(bool value)
+    {
+        if (value && !_suppressPresetUpdates)
+        {
+            ApplyFeaturePresetInternal(FeaturePreset.ReflexOnly, markUserChoice: true);
+        }
+    }
+
+    private void SyncPresetRadioState()
+    {
+        var matching = DllCatalog.DetectMatchingPreset(GetSelectedFeatures());
+        var previous = _suppressPresetUpdates;
+        _suppressPresetUpdates = true;
+        try
+        {
+            IsRtx4050Selected = matching == FeaturePreset.Rtx4050Full;
+            IsRtx2030Selected = matching == FeaturePreset.Rtx2030Recommended;
+            IsGtxSelected = matching == FeaturePreset.ReflexOnly;
+        }
+        finally
+        {
+            _suppressPresetUpdates = previous;
+        }
     }
 
     public IReadOnlyList<FeatureId> GetSelectedFeatures()
@@ -173,7 +255,20 @@ public sealed partial class MainViewModel : ObservableObject
     private void UpdatePackageSelectionSummary()
     {
         var dlls = GetSelectedDllDescriptors();
-        SelectedPackageSummary = $"Selected package requires {dlls.Count} of 10 whitelisted x64 DLLs.";
+        var matching = DllCatalog.DetectMatchingPreset(GetSelectedFeatures());
+
+        SelectedPackageSummary = matching switch
+        {
+            FeaturePreset.Rtx4050Full => $"RTX 40 / 50 Full ({dlls.Count} of 10 DLLs)",
+            FeaturePreset.Rtx2030Recommended => $"RTX 20 / 30 Package ({dlls.Count} of 10 DLLs)",
+            FeaturePreset.ReflexOnly => $"GTX Reflex Only ({dlls.Count} of 10 DLLs)",
+            FeaturePreset.DlssSuperResolutionOnly => $"Custom: DLSS SR / DLAA Only ({dlls.Count} of 10 DLLs)",
+            _ => $"Custom selection ({dlls.Count} of 10 DLLs)",
+        };
+
+        AdvancedExpanderHeader = matching is FeaturePreset.Custom or FeaturePreset.DlssSuperResolutionOnly
+            ? $"Advanced: Customize individual features  •  {SelectedPackageSummary}"
+            : "Advanced: Customize individual features";
     }
 
     private void UpdateRowSelectionFlags()
@@ -217,6 +312,16 @@ public sealed partial class MainViewModel : ObservableObject
             _ => FeaturePreset.Rtx2030Recommended,
         };
 
+        ApplyFeaturePresetInternal(preset, markUserChoice: true);
+    }
+
+    private void ApplyFeaturePresetInternal(FeaturePreset preset, bool markUserChoice)
+    {
+        if (markUserChoice)
+        {
+            _userHasChosenSelection = true;
+        }
+
         var features = DllCatalog.GetPresetFeatures(preset);
         _suppressPresetUpdates = true;
         try
@@ -232,6 +337,7 @@ public sealed partial class MainViewModel : ObservableObject
             _suppressPresetUpdates = false;
         }
 
+        SyncPresetRadioState();
         UpdatePackageSelectionSummary();
         UpdateRowSelectionFlags();
     }

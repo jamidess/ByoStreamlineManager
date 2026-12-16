@@ -22,7 +22,7 @@ An independent, MIT-licensed Windows x64 desktop utility for verifying and manag
   3. **Direct NVIDIA GitHub Releases download:** Fetches directly from NVIDIA's official GitHub repositories only after explicit user consent:
      - Streamline v2 (`v2.14.x+`): https://github.com/NVIDIA-RTX/Streamline/releases
      - DLSS SR & Ray Reconstruction: https://github.com/NVIDIA/DLSS/releases
-- **Feature package presets:** Select presets such as **RTX 20 / 30 (No Frame Generation)**, **RTX 40 / 50 Full**, **DLSS SR Only**, or customize individual feature groups (selecting Frame Generation automatically enforces its Base + Reflex dependencies).
+- **Simple GPU-based selection (with Advanced toggle):** Automatically suggests and lets you pick your NVIDIA GPU family (**GeForce RTX 40 / 50**, **GeForce RTX 20 / 30**, or **GeForce GTX 900 / 10 / 16**), while individual feature checkboxes stay neatly tucked inside a collapsible **Advanced** section (selecting Frame Generation automatically enforces Base + Reflex).
 - **Clean uninstall:** Removes **only** the 10 whitelisted DLL filenames from the target folder without touching unrelated files.
 
 ---
