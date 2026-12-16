@@ -59,7 +59,7 @@ public sealed partial class NvidiaGitHubClient : IDisposable
             {
                 Timeout = TimeSpan.FromMinutes(10),
             };
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("ByoStreamlineManager/1.0 (+MIT-Standalone-BYO-Tool)");
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("ByoStreamlineManager/1.1 (+MIT-Standalone-BYO-Tool)");
             _httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             _ownsHttpClient = true;
         }
