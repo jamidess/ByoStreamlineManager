@@ -14,6 +14,44 @@ public static class FileSystemSecurity
     private const uint IoReparseTagSymlink = 0xA000000C;
     private const ushort UnixFileTypeMask = 0xF000;
     private const ushort UnixSymlinkType = 0xA000;
+    private const int ErrorSharingViolationHResult = unchecked((int)0x80070020);
+    private const int ErrorLockViolationHResult = unchecked((int)0x80070021);
+
+    /// <summary>
+    /// Returns true if an exception represents a Windows file-sharing or byte-range lock violation
+    /// (e.g. a running application holding a DLL open with FILE_SHARE_READ).
+    /// </summary>
+    public static bool IsSharingViolation(Exception? ex) =>
+        ex is IOException ioEx &&
+        (ioEx.HResult == ErrorSharingViolationHResult || ioEx.HResult == ErrorLockViolationHResult);
+
+    /// <summary>
+    /// Non-destructively probes whether an existing file is actively locked against write/delete
+    /// by another running process (such as Wildfire holding a verified DLL open with FILE_SHARE_READ).
+    /// Does not write any bytes or alter file timestamps.
+    /// </summary>
+    public static bool IsFileLockedByRunningProcess(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath) || IsReparsePoint(filePath))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var _ = new FileStream(filePath, FileMode.Open, FileAccess.Write, FileShare.Read);
+            return false;
+        }
+        catch (IOException ex) when (IsSharingViolation(ex))
+        {
+            return true;
+        }
+        catch
+        {
+            // Do not misclassify ACL/read-only errors as an active process lock.
+            return false;
+        }
+    }
 
     /// <summary>
     /// Returns true if the given file or directory carries the Windows ReparsePoint attribute

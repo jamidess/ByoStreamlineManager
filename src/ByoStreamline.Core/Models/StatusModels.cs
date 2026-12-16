@@ -13,7 +13,8 @@ public sealed record InstalledDllStatus(
     DllDescriptor Descriptor,
     InstalledDllState State,
     string ExpectedPath,
-    DllVerificationResult? Verification)
+    DllVerificationResult? Verification,
+    bool IsLockedByRunningProcess = false)
 {
     public string VersionDisplay => Verification?.FileVersion ?? "—";
 
@@ -42,8 +43,10 @@ public sealed record TargetDirectoryStatus(
     IReadOnlyList<InstalledDllStatus> DllStatuses,
     IReadOnlyList<FeatureReadiness> FeatureReadinessList,
     IReadOnlyList<string> UnexpectedJsonFiles,
-    IReadOnlyList<string> UnexpectedOtherFiles)
+    IReadOnlyList<string> UnexpectedOtherFiles,
+    IReadOnlyList<string>? LockedInstalledDlls = null)
 {
+    public IReadOnlyList<string> LockedDlls => LockedInstalledDlls ?? [];
     public int InstalledValidCount => DllStatuses.Count(d => d.State == InstalledDllState.InstalledValid);
     public int InstalledInvalidCount => DllStatuses.Count(d => d.State == InstalledDllState.InstalledInvalid);
 }

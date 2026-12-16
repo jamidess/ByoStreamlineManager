@@ -10,8 +10,10 @@ public static class DllCatalog
 
     public const string StreamlineReleasesPageUrl = "https://github.com/NVIDIA-RTX/Streamline/releases";
     public const string StreamlineRepoUrl = "https://github.com/NVIDIA-RTX/Streamline";
+    public const string StreamlineLicenseUrl = "https://github.com/NVIDIA-RTX/Streamline/blob/main/license.txt";
     public const string DlssReleasesPageUrl = "https://github.com/NVIDIA/DLSS/releases";
     public const string DlssRepoUrl = "https://github.com/NVIDIA/DLSS";
+    public const string DlssLicenseUrl = "https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt";
 
     public static readonly Version MinimumRecommendedStreamlineVersion = new(2, 14, 0);
 

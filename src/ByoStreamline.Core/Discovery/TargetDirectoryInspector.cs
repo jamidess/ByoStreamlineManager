@@ -28,6 +28,7 @@ public sealed class TargetDirectoryInspector
 
         var dllStatuses = new List<InstalledDllStatus>(DllCatalog.AllDlls.Count);
         var validDllNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var lockedDllNames = new List<string>();
 
         foreach (var descriptor in DllCatalog.AllDlls)
         {
@@ -41,11 +42,18 @@ public sealed class TargetDirectoryInspector
                     descriptor,
                     InstalledDllState.Missing,
                     expectedPath,
-                    Verification: null));
+                    Verification: null,
+                    IsLockedByRunningProcess: false));
                 continue;
             }
 
             var verification = _verifier.Verify(expectedPath, descriptor.FileName);
+            var isLocked = FileSystemSecurity.IsFileLockedByRunningProcess(expectedPath);
+            if (isLocked)
+            {
+                lockedDllNames.Add(descriptor.FileName);
+            }
+
             var state = verification.IsFullyValid
                 ? InstalledDllState.InstalledValid
                 : InstalledDllState.InstalledInvalid;
@@ -59,7 +67,8 @@ public sealed class TargetDirectoryInspector
                 descriptor,
                 state,
                 expectedPath,
-                verification));
+                verification,
+                IsLockedByRunningProcess: isLocked));
         }
 
         var featureReadiness = new List<FeatureReadiness>(DllCatalog.AllFeatures.Count);
@@ -113,6 +122,7 @@ public sealed class TargetDirectoryInspector
             DllStatuses: dllStatuses,
             FeatureReadinessList: featureReadiness,
             UnexpectedJsonFiles: unexpectedJson,
-            UnexpectedOtherFiles: unexpectedOther);
+            UnexpectedOtherFiles: unexpectedOther,
+            LockedInstalledDlls: lockedDllNames);
     }
 }

@@ -100,4 +100,54 @@ public sealed class PluginInstallerTests
             }
         }
     }
+
+    [Fact]
+    public void InstallAndUninstall_WhenDllIsLockedWithFileShareRead_ReportsClearCloseTargetAppError()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"byo-install-locked-{Guid.NewGuid():N}");
+        var sourceDir = Path.Combine(tempRoot, "source");
+        var targetDir = Path.Combine(tempRoot, "target");
+
+        try
+        {
+            Directory.CreateDirectory(sourceDir);
+            Directory.CreateDirectory(targetDir);
+
+            Assert.True(DllCatalog.TryGetByFileName("sl.interposer.dll", out var descriptor));
+            var srcPath = Path.Combine(sourceDir, "sl.interposer.dll");
+            var destPath = Path.Combine(targetDir, "sl.interposer.dll");
+            File.WriteAllText(srcPath, "new-version");
+            File.WriteAllText(destPath, "running-version");
+
+            var stubVerifier = new LocalSourceImporterTests.StubDllVerifier(acceptAllWhitelisted: true);
+            var installer = new PluginInstaller(stubVerifier);
+            var inspector = new TargetDirectoryInspector(stubVerifier);
+
+            using (var _ = new FileStream(destPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var status = inspector.Inspect(targetDir);
+                Assert.Contains("sl.interposer.dll", status.LockedDlls);
+
+                var installSummary = installer.Install(targetDir, [new StagedDllSource(descriptor!, srcPath, "Stub")]);
+                Assert.Equal(1, installSummary.ErrorCount);
+                Assert.Contains("locked by a running application", installSummary.Items[0].Message, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("Wildfire", installSummary.Items[0].Message, StringComparison.OrdinalIgnoreCase);
+
+                // Ensure no stray .tmp file remains after failed replace.
+                Assert.Empty(Directory.EnumerateFiles(targetDir, "*.tmp"));
+
+                var uninstallSummary = installer.Uninstall(targetDir);
+                Assert.Single(uninstallSummary.Errors);
+                Assert.Contains("locked by a running application", uninstallSummary.Errors[0], StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("Wildfire", uninstallSummary.Errors[0], StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
 }

@@ -49,4 +49,35 @@ public sealed class FileSystemSecurityTests
         Assert.False(FileSystemSecurity.IsSafeZipEntry(readArchive.GetEntry("C:/Windows/sl.interposer.dll")!));
         Assert.False(FileSystemSecurity.IsSafeZipEntry(readArchive.GetEntry("bin/x64/sl.common.dll")!));
     }
+
+    [Fact]
+    public void IsFileLockedByRunningProcess_DetectsFileShareReadLockWithoutAlteringTimestamp()
+    {
+        var tempFile = Path.Combine(Path.GetTempPath(), $"lock-probe-{Guid.NewGuid():N}.dll");
+        try
+        {
+            File.WriteAllText(tempFile, "dummy");
+            var originalTimestamp = new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(tempFile, originalTimestamp);
+
+            Assert.False(FileSystemSecurity.IsFileLockedByRunningProcess(tempFile));
+            Assert.Equal(originalTimestamp, File.GetLastWriteTimeUtc(tempFile));
+
+            // Simulate Wildfire holding a verified DLL open with FILE_SHARE_READ (no write/delete share).
+            using (var _ = new FileStream(tempFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.True(FileSystemSecurity.IsFileLockedByRunningProcess(tempFile));
+            }
+
+            Assert.False(FileSystemSecurity.IsFileLockedByRunningProcess(tempFile));
+            Assert.Equal(originalTimestamp, File.GetLastWriteTimeUtc(tempFile));
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
 }

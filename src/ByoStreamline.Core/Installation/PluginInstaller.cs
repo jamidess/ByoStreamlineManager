@@ -134,20 +134,28 @@ public sealed class PluginInstaller
                 catch (IOException ex)
                 {
                     TryDeleteFile(tempDestPath);
+                    var reason = FileSystemSecurity.IsSharingViolation(ex)
+                        ? $"Cannot update {descriptor.FileName} because it is locked by a running application. Close the target application (e.g., Wildfire) before updating or uninstalling DLLs."
+                        : $"Cannot write {descriptor.FileName} — close any application using it (e.g., Wildfire) and try again. ({ex.Message})";
+
                     results.Add(new InstallItemResult(
                         descriptor.FileName,
                         InstallItemOutcome.FailedIoError,
                         verification.FileVersion,
-                        $"Cannot write {descriptor.FileName} — close any application using it (e.g. Wildfire) and retry. ({ex.Message})"));
+                        reason));
                 }
                 catch (UnauthorizedAccessException ex)
                 {
                     TryDeleteFile(tempDestPath);
+                    var reason = FileSystemSecurity.IsFileLockedByRunningProcess(destPath)
+                        ? $"Cannot update {descriptor.FileName} because it is locked by a running application. Close the target application (e.g., Wildfire) before updating or uninstalling DLLs."
+                        : $"Access denied writing {descriptor.FileName} (close any running target application such as Wildfire, or check folder permissions): {ex.Message}";
+
                     results.Add(new InstallItemResult(
                         descriptor.FileName,
                         InstallItemOutcome.FailedIoError,
                         verification.FileVersion,
-                        $"Access denied writing {descriptor.FileName}: {ex.Message}"));
+                        reason));
                 }
             }
         }
@@ -203,9 +211,13 @@ public sealed class PluginInstaller
                 File.Delete(path);
                 removed.Add(descriptor.FileName);
             }
+            catch (IOException ex) when (FileSystemSecurity.IsSharingViolation(ex))
+            {
+                errors.Add($"Cannot remove '{descriptor.FileName}' because it is locked by a running application. Close the target application (e.g., Wildfire) before updating or uninstalling DLLs.");
+            }
             catch (Exception ex)
             {
-                errors.Add($"Could not remove '{descriptor.FileName}' (is the target app running?): {ex.Message}");
+                errors.Add($"Could not remove '{descriptor.FileName}' (close the target application, e.g. Wildfire, and retry): {ex.Message}");
             }
         }
 

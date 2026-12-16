@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Download Directly from NVIDIA GitHub Releases"
         Icon="pack://application:,,,/Assets/app.ico"
-        Width="740"
-        Height="640"
-        MinWidth="660"
-        MinHeight="560"
+        Width="760"
+        Height="680"
+        MinWidth="680"
+        MinHeight="600"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False">
 
@@ -98,10 +98,12 @@
                               IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" IsEnabled="{Binding NeedsDlss}">
-                    <TextBlock Text="NVIDIA/DLSS Release (lib/Windows_x86_64/rel/)"
+                <StackPanel Grid.Column="2" IsEnabled="{Binding AllowDlssSelection}">
+                    <TextBlock Text="{Binding DlssSelectorLabel}"
                                FontSize="12"
                                FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding DlssSelectorLabel}"
                                Margin="0,0,0,4" />
                     <ComboBox ItemsSource="{Binding DlssReleases}"
                               SelectedItem="{Binding SelectedDlssRelease}"
@@ -132,7 +134,7 @@
             </Grid>
         </Border>
 
-        <!-- Mandatory License Opt-In Consent -->
+        <!-- Mandatory License Opt-In Consent + Direct Official NVIDIA License Links -->
         <Border Grid.Row="4"
                 Background="{StaticResource AmberBannerBgBrush}"
                 BorderBrush="{StaticResource AmberBannerBorderBrush}"
@@ -140,13 +142,29 @@
                 CornerRadius="6"
                 Padding="12,10"
                 Margin="0,0,0,10">
-            <CheckBox IsChecked="{Binding UserAcceptedNvidiaLicenseTerms}"
-                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
-                <TextBlock Text="I understand that these DLLs will be downloaded directly from NVIDIA's official GitHub repositories under NVIDIA's own license terms, and I agree to comply with NVIDIA's license terms."
-                           TextWrapping="Wrap"
-                           FontSize="12"
-                           FontWeight="SemiBold" />
-            </CheckBox>
+            <StackPanel>
+                <CheckBox IsChecked="{Binding UserAcceptedNvidiaLicenseTerms}"
+                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+                    <TextBlock Text="I understand that these DLLs will be downloaded directly from NVIDIA's official GitHub repositories under NVIDIA's own license terms, and I agree to comply with NVIDIA's license terms."
+                               TextWrapping="Wrap"
+                               FontSize="12"
+                               FontWeight="SemiBold" />
+                </CheckBox>
+
+                <WrapPanel Margin="24,6,0,0">
+                    <TextBlock Text="Review license terms: " FontSize="11.5" Opacity="0.85" Margin="0,0,8,0" />
+                    <TextBlock FontSize="11.5" Margin="0,0,14,0">
+                        <Hyperlink NavigateUri="{Binding StreamlineLicenseUrl}" RequestNavigate="Hyperlink_RequestNavigate">
+                            <Run Text="NVIDIA-RTX/Streamline (license.txt)" />
+                        </Hyperlink>
+                    </TextBlock>
+                    <TextBlock FontSize="11.5">
+                        <Hyperlink NavigateUri="{Binding DlssLicenseUrl}" RequestNavigate="Hyperlink_RequestNavigate">
+                            <Run Text="NVIDIA/DLSS (LICENSE.txt)" />
+                        </Hyperlink>
+                    </TextBlock>
+                </WrapPanel>
+            </StackPanel>
         </Border>
 
         <!-- Progress & Error Banner -->

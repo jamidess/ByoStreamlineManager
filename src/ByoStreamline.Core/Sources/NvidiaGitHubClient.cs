@@ -105,19 +105,31 @@ public sealed partial class NvidiaGitHubClient : IDisposable
         var urls = new List<string>();
         var needsStreamline = requestedDlls.Any(d => d.PrimarySource == OfficialSourceRepository.Streamline);
         var dlssDirectDlls = requestedDlls.Where(d => d.PrimarySource == OfficialSourceRepository.Dlss).ToList();
+        var dlssFallbackDlls = requestedDlls
+            .Where(d => d.PrimarySource != OfficialSourceRepository.Dlss &&
+                        d.FallbackSource == OfficialSourceRepository.Dlss)
+            .ToList();
 
         if (needsStreamline && streamlineRelease is not null)
         {
             urls.Add(streamlineRelease.X64AssetDownloadUrl);
         }
 
-        if (dlssDirectDlls.Count > 0 && dlssRelease is not null)
+        if (dlssRelease is not null)
         {
             foreach (var dll in dlssDirectDlls)
             {
                 if (dlssRelease.DirectRelFileUrls.TryGetValue(dll.FileName, out var url))
                 {
                     urls.Add(url);
+                }
+            }
+
+            foreach (var dll in dlssFallbackDlls)
+            {
+                if (dlssRelease.DirectRelFileUrls.TryGetValue(dll.FileName, out var url))
+                {
+                    urls.Add($"[fallback if absent from Streamline ZIP] {url}");
                 }
             }
         }
@@ -217,7 +229,8 @@ public sealed partial class NvidiaGitHubClient : IDisposable
             {
                 if (plan.DlssRelease is null)
                 {
-                    throw new InvalidOperationException("An NVIDIA DLSS release must be selected for SR/RR binaries.");
+                    throw new InvalidOperationException(
+                        "An NVIDIA DLSS release must be selected to download the requested DLSS binaries (including fallback nvngx_dlssg.dll).");
                 }
 
                 var missingViaRaw = new List<DllDescriptor>();

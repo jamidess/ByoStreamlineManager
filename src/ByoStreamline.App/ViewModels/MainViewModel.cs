@@ -66,6 +66,12 @@ public sealed partial class MainViewModel : ObservableObject
     private string _unexpectedJsonWarningText = string.Empty;
 
     [ObservableProperty]
+    private bool _hasLockedDllsWarning;
+
+    [ObservableProperty]
+    private string _lockedDllsWarningText = string.Empty;
+
+    [ObservableProperty]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -584,6 +590,11 @@ public sealed partial class MainViewModel : ObservableObject
             ? $"Warning: Unexpected .json file(s) detected in target folder ({string.Join(", ", status.UnexpectedJsonFiles)}). Target applications such as Wildfire reject .json overrides."
             : string.Empty;
 
+        HasLockedDllsWarning = status.LockedDlls.Count > 0;
+        LockedDllsWarningText = status.LockedDlls.Count > 0
+            ? $"Files in use: {status.LockedDlls.Count} DLL(s) are currently locked by a running application ({string.Join(", ", status.LockedDlls)}). Close the target application (e.g., Wildfire) before updating or uninstalling DLLs."
+            : string.Empty;
+
         var selectedNames = GetSelectedDllDescriptors()
             .Select(d => d.FileName)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -670,6 +681,11 @@ public sealed partial class MainViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(sig.Thumbprint))
         {
             lines.Add($"Thumbprint: {sig.Thumbprint}");
+        }
+
+        if (status.IsLockedByRunningProcess)
+        {
+            lines.Add("Status: Locked by a running application (close the target app, e.g. Wildfire, before updating or removing).");
         }
 
         return string.Join("\n", lines);

@@ -20,10 +20,15 @@ public sealed partial class GitHubDownloadViewModel : ObservableObject, IDisposa
     public string TargetDirectory => _targetDirectory;
     public bool NeedsStreamline { get; }
     public bool NeedsDlss { get; }
+    public bool UsesDlssFallback { get; }
+    public bool AllowDlssSelection => NeedsDlss || UsesDlssFallback;
+    public string DlssSelectorLabel { get; }
     public string RequestedDllsSummary { get; }
 
     public string StreamlineReleasesUrl => DllCatalog.StreamlineReleasesPageUrl;
     public string DlssReleasesUrl => DllCatalog.DlssReleasesPageUrl;
+    public string StreamlineLicenseUrl => DllCatalog.StreamlineLicenseUrl;
+    public string DlssLicenseUrl => DllCatalog.DlssLicenseUrl;
 
     public ObservableCollection<StreamlineReleaseInfo> StreamlineReleases { get; } = [];
     public ObservableCollection<DlssReleaseInfo> DlssReleases { get; } = [];
@@ -77,6 +82,12 @@ public sealed partial class GitHubDownloadViewModel : ObservableObject, IDisposa
 
         NeedsStreamline = requestedDlls.Any(d => d.PrimarySource == OfficialSourceRepository.Streamline);
         NeedsDlss = requestedDlls.Any(d => d.PrimarySource == OfficialSourceRepository.Dlss);
+        UsesDlssFallback = requestedDlls.Any(d => d.FallbackSource == OfficialSourceRepository.Dlss);
+        DlssSelectorLabel = NeedsDlss
+            ? "NVIDIA/DLSS Release (lib/Windows_x86_64/rel/)"
+            : UsesDlssFallback
+                ? "NVIDIA/DLSS Release (fallback if nvngx_dlssg.dll is absent)"
+                : "NVIDIA/DLSS Release (not needed for current selection)";
         RequestedDllsSummary = $"{requestedDlls.Count} DLL(s): " + string.Join(", ", requestedDlls.Select(d => d.FileName));
     }
 
@@ -199,7 +210,7 @@ public sealed partial class GitHubDownloadViewModel : ObservableObject, IDisposa
             var plan = new GitHubDownloadPlan(
                 RequestedDlls: _requestedDlls,
                 StreamlineRelease: NeedsStreamline ? SelectedStreamlineRelease : null,
-                DlssRelease: NeedsDlss ? SelectedDlssRelease : null,
+                DlssRelease: AllowDlssSelection ? SelectedDlssRelease : null,
                 UserAcceptedNvidiaLicenseTerms: UserAcceptedNvidiaLicenseTerms);
 
             using var session = await _client.DownloadAndStageAsync(plan, progress, _cts.Token);
