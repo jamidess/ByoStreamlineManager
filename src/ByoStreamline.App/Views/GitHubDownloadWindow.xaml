@@ -47,8 +47,8 @@
                                    FontWeight="SemiBold"
                                    TextWrapping="Wrap" />
                         <TextBlock FontSize="11.5" Opacity="0.72" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding TargetDirectory}">
-                            <Run Text="Installing to: " />
-                            <Run Text="{Binding TargetDirectory, Mode=OneWay}" FontFamily="Consolas" />
+                            <Run Text="Installing for: " />
+                            <Run Text="{Binding TargetDisplayName, Mode=OneWay}" FontWeight="SemiBold" />
                         </TextBlock>
                     </StackPanel>
 

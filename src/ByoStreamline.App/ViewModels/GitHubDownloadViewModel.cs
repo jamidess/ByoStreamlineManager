@@ -18,6 +18,7 @@ public sealed partial class GitHubDownloadViewModel : ObservableObject, IDisposa
     private CancellationTokenSource? _cts;
 
     public string TargetDirectory => _targetDirectory;
+    public string TargetDisplayName { get; }
     public bool NeedsStreamline { get; }
     public bool NeedsDlss { get; }
     public bool UsesDlssFallback { get; }
@@ -76,11 +77,13 @@ public sealed partial class GitHubDownloadViewModel : ObservableObject, IDisposa
         IDllVerifier verifier,
         PluginInstaller installer,
         string targetDirectory,
+        string targetDisplayName,
         IReadOnlyList<DllDescriptor> requestedDlls)
     {
         _client = new NvidiaGitHubClient(verifier);
         _installer = installer;
         _targetDirectory = targetDirectory;
+        TargetDisplayName = string.IsNullOrWhiteSpace(targetDisplayName) ? targetDirectory : targetDisplayName;
         _requestedDlls = requestedDlls;
 
         NeedsStreamline = requestedDlls.Any(d => d.PrimarySource == OfficialSourceRepository.Streamline);

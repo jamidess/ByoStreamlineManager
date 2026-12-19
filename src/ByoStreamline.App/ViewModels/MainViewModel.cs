@@ -36,6 +36,12 @@ public sealed partial class MainViewModel : ObservableObject
     private string _targetDirectory = string.Empty;
 
     [ObservableProperty]
+    private bool _isCustomTargetSelected;
+
+    [ObservableProperty]
+    private string _selectedTargetDisplayName = string.Empty;
+
+    [ObservableProperty]
     private string _hardwareHintText = "Detecting graphics card...";
 
     [ObservableProperty]
@@ -202,6 +208,11 @@ public sealed partial class MainViewModel : ObservableObject
             isDetected: !matchedAnyPreset,
             directoryExists: !matchedAnyPreset && Directory.Exists(TargetDirectory),
             isSelected: !matchedAnyPreset));
+
+        var selectedPreset = presets.FirstOrDefault(p =>
+            string.Equals(NormalizePathSafe(p.Path), current, StringComparison.OrdinalIgnoreCase));
+        IsCustomTargetSelected = selectedPreset is null;
+        SelectedTargetDisplayName = selectedPreset?.Label ?? TargetDirectory;
     }
 
     private void ApplyHardwareHint(SystemHardwareHint hint)
@@ -606,7 +617,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var selectedDlls = GetSelectedDllDescriptors();
-        var vm = new GitHubDownloadViewModel(_verifier, _installer, normalizedTarget, selectedDlls);
+        var vm = new GitHubDownloadViewModel(_verifier, _installer, normalizedTarget, SelectedTargetDisplayName, selectedDlls);
         var window = new GitHubDownloadWindow(vm)
         {
             Owner = Application.Current.MainWindow,
