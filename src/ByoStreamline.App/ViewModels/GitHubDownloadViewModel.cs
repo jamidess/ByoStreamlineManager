@@ -55,13 +55,16 @@ public sealed partial class GitHubDownloadViewModel : ObservableObject, IDisposa
     private bool _releasesLoaded;
 
     [ObservableProperty]
+    private string _selectedVersionsSummary = "Checking latest official NVIDIA releases...";
+
+    [ObservableProperty]
     private double _progressPercent;
 
     [ObservableProperty]
     private bool _isProgressIndeterminate;
 
     [ObservableProperty]
-    private string _statusMessage = "Click \"Fetch Release List\" to query NVIDIA's official GitHub releases. No files are downloaded until you review the URLs and accept NVIDIA's license terms.";
+    private string _statusMessage = "Loading latest official release list from NVIDIA GitHub (no files are downloaded until you accept the license below)...";
 
     [ObservableProperty]
     private string? _errorMessage;
@@ -91,8 +94,45 @@ public sealed partial class GitHubDownloadViewModel : ObservableObject, IDisposa
         RequestedDllsSummary = $"{requestedDlls.Count} DLL(s): " + string.Join(", ", requestedDlls.Select(d => d.FileName));
     }
 
-    partial void OnSelectedStreamlineReleaseChanged(StreamlineReleaseInfo? value) => RefreshPlannedUrls();
-    partial void OnSelectedDlssReleaseChanged(DlssReleaseInfo? value) => RefreshPlannedUrls();
+    partial void OnSelectedStreamlineReleaseChanged(StreamlineReleaseInfo? value)
+    {
+        RefreshPlannedUrls();
+        UpdateSelectedVersionsSummary();
+    }
+
+    partial void OnSelectedDlssReleaseChanged(DlssReleaseInfo? value)
+    {
+        RefreshPlannedUrls();
+        UpdateSelectedVersionsSummary();
+    }
+
+    private void UpdateSelectedVersionsSummary()
+    {
+        if (!ReleasesLoaded)
+        {
+            SelectedVersionsSummary = "Checking latest official NVIDIA releases...";
+            return;
+        }
+
+        var parts = new List<string>();
+        if (NeedsStreamline && SelectedStreamlineRelease is not null)
+        {
+            parts.Add($"Streamline {SelectedStreamlineRelease.TagName}");
+        }
+
+        if (NeedsDlss && SelectedDlssRelease is not null)
+        {
+            parts.Add($"DLSS {SelectedDlssRelease.TagName}");
+        }
+        else if (UsesDlssFallback && SelectedDlssRelease is not null)
+        {
+            parts.Add($"DLSS {SelectedDlssRelease.TagName} (fallback)");
+        }
+
+        SelectedVersionsSummary = parts.Count > 0
+            ? "Latest official versions selected: " + string.Join("  +  ", parts)
+            : "No release selected";
+    }
 
     private void RefreshPlannedUrls()
     {
@@ -138,8 +178,9 @@ public sealed partial class GitHubDownloadViewModel : ObservableObject, IDisposa
             SelectedDlssRelease = DlssReleases.FirstOrDefault();
             ReleasesLoaded = true;
             RefreshPlannedUrls();
+            UpdateSelectedVersionsSummary();
 
-            StatusMessage = $"Loaded {StreamlineReleases.Count} Streamline release(s) and {DlssReleases.Count} DLSS release(s). Review the URLs below and confirm NVIDIA's license terms to download.";
+            StatusMessage = "Ready! Check the NVIDIA license box below and click \"Download & Install\".";
         }
         catch (OperationCanceledException)
         {

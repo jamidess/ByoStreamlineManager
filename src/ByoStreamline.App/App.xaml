@@ -13,6 +13,9 @@
             <conv:DllStateToForegroundBrushConverter x:Key="DllStateFg" />
             <conv:ReadinessToBackgroundBrushConverter x:Key="ReadinessBg" />
             <conv:ReadinessToForegroundBrushConverter x:Key="ReadinessFg" />
+            <conv:OverallBannerBackgroundConverter x:Key="OverallBannerBg" />
+            <conv:OverallBannerBorderConverter x:Key="OverallBannerBorder" />
+            <conv:OverallBannerAccentConverter x:Key="OverallBannerAccent" />
 
             <!-- Subtle neutral surfaces that adapt cleanly to both Windows Light & Dark modes -->
             <SolidColorBrush x:Key="SubtleCardBackgroundBrush" Color="#0C808080" />
@@ -27,22 +30,74 @@
             <SolidColorBrush x:Key="CardHoverBgBrush" Color="#16808080" />
             <SolidColorBrush x:Key="CardSelectedBgBrush" Color="#182563EB" />
             <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#FF2563EB" />
+            <SolidColorBrush x:Key="PrimaryAccentBrush" Color="#FF2563EB" />
+            <SolidColorBrush x:Key="PrimaryAccentHoverBrush" Color="#FF1D4ED8" />
+            <SolidColorBrush x:Key="PrimaryAccentPressedBrush" Color="#FF1E40AF" />
+            <SolidColorBrush x:Key="PrimaryAccentDisabledBrush" Color="#50808080" />
 
             <Style x:Key="SectionCardStyle" TargetType="Border">
                 <Setter Property="Background" Value="{StaticResource SubtleCardBackgroundBrush}" />
                 <Setter Property="BorderBrush" Value="{StaticResource SubtleCardBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="8" />
-                <Setter Property="Padding" Value="14,12" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="16,13" />
             </Style>
 
             <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontSize" Value="13.5" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Margin" Value="0,0,0,8" />
             </Style>
 
-            <!-- Selectable GPU tier card styled for both Windows 11 Light & Dark modes -->
+            <!-- Numbered circular step badge (1, 2, 3) -->
+            <Style x:Key="StepNumberBadgeStyle" TargetType="Border">
+                <Setter Property="Width" Value="24" />
+                <Setter Property="Height" Value="24" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Background" Value="{StaticResource PrimaryAccentBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="0,0,10,0" />
+            </Style>
+
+            <!-- Prominent primary Fluent accent CTA button -->
+            <Style x:Key="PrimaryActionButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource PrimaryAccentBrush}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="FontSize" Value="13.5" />
+                <Setter Property="Padding" Value="20,11" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="BtnBorder"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="8"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="BtnBorder" Property="Background" Value="{StaticResource PrimaryAccentHoverBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="BtnBorder" Property="Background" Value="{StaticResource PrimaryAccentPressedBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="BtnBorder" Property="Background" Value="{StaticResource PrimaryAccentDisabledBrush}" />
+                                    <Setter Property="Opacity" Value="0.65" />
+                                    <Setter Property="Cursor" Value="Arrow" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Selectable option card (used for both Target App cards and GPU tier cards) -->
             <Style x:Key="GpuCardRadioButtonStyle" TargetType="RadioButton">
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />

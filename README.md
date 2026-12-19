@@ -10,6 +10,16 @@ An independent, MIT-licensed Windows x64 desktop utility for verifying and manag
 
 ---
 
+## Quick Start (3 Simple Steps)
+
+1. **Choose where to install** — `Wildfire Beta` / `Wildfire Standard` are auto-detected, or choose any `Custom Folder...`.
+2. **Confirm your NVIDIA graphics card** — auto-detects `GeForce RTX 40 / 50`, `GeForce RTX 20 / 30`, or `GeForce GTX 900 / 10 / 16`.
+3. **Install official NVIDIA files** — click the blue **Download & Install Official Files from NVIDIA...** button, review the official NVIDIA GitHub URLs and license terms, check the consent box, and click **Download & Install** (or use the offline game scanner / local ZIP / local folder options).
+
+Expand **Technical Details & Advanced** at the bottom of the window anytime to inspect all 10 whitelisted DLLs, exact file versions, PE64 architecture, Authenticode signer details, or customize individual feature checkboxes.
+
+---
+
 ## Features
 
 - **Generic target folder + quick presets:** Pick any local target folder, or jump to auto-detected BYO folders:

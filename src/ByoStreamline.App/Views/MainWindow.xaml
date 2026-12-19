@@ -3,32 +3,29 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:vm="clr-namespace:ByoStreamline.App.ViewModels"
         mc:Ignorable="d"
         Title="BYO Streamline Manager (Windows x64)"
         Icon="pack://application:,,,/Assets/app.ico"
-        Width="1060"
-        Height="780"
-        MinWidth="900"
-        MinHeight="640"
+        Width="860"
+        Height="700"
+        MinWidth="760"
+        MinHeight="600"
         WindowStartupLocation="CenterScreen">
 
-    <Grid Margin="16">
+    <Grid Margin="18,16,18,12">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Header -->
+        <!-- Clean Header -->
         <Grid Grid.Row="0" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
+
             <Grid Grid.Column="0" VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -45,8 +42,8 @@
                     <TextBlock Text="BYO Streamline Manager"
                                FontSize="20"
                                FontWeight="SemiBold" />
-                    <TextBlock Text="Independent open-source utility (MIT) for verifying and managing user-supplied NVIDIA-signed Streamline v2 &amp; DLSS x64 DLLs. No binaries are bundled or redistributed."
-                               FontSize="12"
+                    <TextBlock Text="Install official NVIDIA DLSS &amp; Reflex plugins for Wildfire or any compatible app."
+                               FontSize="12.5"
                                Opacity="0.78"
                                TextWrapping="Wrap"
                                Margin="0,2,12,0" />
@@ -55,120 +52,87 @@
 
             <Border Grid.Column="1"
                     VerticalAlignment="Center"
-                    CornerRadius="6"
+                    CornerRadius="8"
                     Padding="10,6"
                     Background="{StaticResource SubtleCardBackgroundBrush}"
                     BorderBrush="{StaticResource SubtleCardBorderBrush}"
                     BorderThickness="1">
-                <StackPanel>
-                    <TextBlock Text="{Binding InstalledSummaryBadge}"
-                               FontWeight="SemiBold"
-                               FontSize="12"
-                               HorizontalAlignment="Right" />
-                    <TextBlock Text="{Binding HardwareHintText}"
-                               FontSize="11"
-                               Opacity="0.78"
-                               HorizontalAlignment="Right"
-                               Margin="0,2,0,0" />
-                </StackPanel>
+                <TextBlock Text="{Binding HardwareHintText}"
+                           FontSize="11.5"
+                           Opacity="0.82"
+                           HorizontalAlignment="Right" />
             </Border>
         </Grid>
 
-        <!-- Target Plugin Folder Card -->
-        <Border Grid.Row="1" Style="{StaticResource SectionCardStyle}" Margin="0,0,0,10">
+        <!-- Scrollable 3-Step Guided Flow + Collapsible Technical Details -->
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Padding="0,0,4,0">
             <StackPanel>
-                <TextBlock Text="Target Plugin Folder" Style="{StaticResource SectionTitleStyle}" />
 
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <!-- Friendly Overall Status Banner -->
+                <Border Background="{Binding OverallStatusKind, Converter={StaticResource OverallBannerBg}}"
+                        BorderBrush="{Binding OverallStatusKind, Converter={StaticResource OverallBannerBorder}}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,11"
+                        Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                    <TextBox Grid.Column="0"
-                             Text="{Binding TargetDirectory, UpdateSourceTrigger=PropertyChanged}"
-                             VerticalContentAlignment="Center"
-                             KeyDown="TargetDirectoryBox_KeyDown"
-                             LostFocus="TargetDirectoryBox_LostFocus"
-                             Margin="0,0,8,0"
-                             ToolTip="Enter or browse any local target plugin directory (e.g. %LOCALAPPDATA%\WildfireOS_x64\plugins\streamline\)" />
+                        <Border Grid.Column="0"
+                                Width="28"
+                                Height="28"
+                                CornerRadius="14"
+                                Background="{Binding OverallStatusKind, Converter={StaticResource OverallBannerAccent}}"
+                                VerticalAlignment="Center"
+                                Margin="0,0,12,0">
+                            <TextBlock Text="{Binding OverallStatusIcon}"
+                                       Foreground="White"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
 
-                    <Button Grid.Column="1"
-                            Content="Browse..."
-                            Command="{Binding BrowseTargetFolderCommand}"
-                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
-                            Padding="12,6"
-                            Margin="0,0,6,0" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding OverallStatusTitle}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding OverallStatusSubtitle}"
+                                       FontSize="12"
+                                       Opacity="0.82"
+                                       TextWrapping="Wrap"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
-                    <Button Grid.Column="2"
-                            Content="Open Folder"
-                            Command="{Binding OpenTargetFolderCommand}"
-                            Padding="12,6"
-                            Margin="0,0,6,0" />
-
-                    <Button Grid.Column="3"
-                            Content="Refresh"
-                            Command="{Binding RefreshStatusCommand}"
-                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
-                            Padding="12,6" />
-                </Grid>
-
-                <!-- Quick Presets -->
-                <WrapPanel Margin="0,8,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="Quick targets:"
-                               VerticalAlignment="Center"
+                <!-- Actionable Warnings (only visible when relevant) -->
+                <Border Visibility="{Binding HasLockedDllsWarning, Converter={StaticResource BoolToVis}}"
+                        Background="{StaticResource AmberBannerBgBrush}"
+                        BorderBrush="{StaticResource AmberBannerBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12,8"
+                        Margin="0,0,0,10">
+                    <TextBlock Text="{Binding LockedDllsWarningText}"
                                FontSize="12"
-                               Opacity="0.78"
-                               Margin="0,0,8,4" />
-                    <ItemsControl ItemsSource="{Binding Presets}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Command="{Binding DataContext.SelectPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        CommandParameter="{Binding}"
-                                        IsEnabled="{Binding DataContext.IsBusy, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBool}}"
-                                        Margin="0,0,6,4"
-                                        Padding="10,4"
-                                        FontSize="12"
-                                        ToolTip="{Binding Path}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Setter Property="Fill" Value="#94A3B8" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding ParentAppDetected}" Value="True">
-                                                            <Setter Property="Fill" Value="#F59E0B" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding DirectoryExists}" Value="True">
-                                                            <Setter Property="Fill" Value="#22C55E" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-                                        <TextBlock Text="{Binding Label}" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </WrapPanel>
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap" />
+                </Border>
 
-                <!-- Security & JSON warnings -->
                 <Border Visibility="{Binding HasReparsePointWarning, Converter={StaticResource BoolToVis}}"
                         Background="{StaticResource RedBannerBgBrush}"
                         BorderBrush="{StaticResource RedBannerBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="10,6"
-                        Margin="0,8,0,0">
+                        CornerRadius="8"
+                        Padding="12,8"
+                        Margin="0,0,0,10">
                     <TextBlock Text="{Binding ReparsePointWarningText}"
                                FontSize="12"
                                FontWeight="SemiBold"
@@ -179,141 +143,327 @@
                         Background="{StaticResource AmberBannerBgBrush}"
                         BorderBrush="{StaticResource AmberBannerBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="10,6"
-                        Margin="0,6,0,0">
+                        CornerRadius="8"
+                        Padding="12,8"
+                        Margin="0,0,0,10">
                     <TextBlock Text="{Binding UnexpectedJsonWarningText}"
                                FontSize="12"
                                TextWrapping="Wrap" />
                 </Border>
 
-                <Border Visibility="{Binding HasLockedDllsWarning, Converter={StaticResource BoolToVis}}"
-                        Background="{StaticResource AmberBannerBgBrush}"
-                        BorderBrush="{StaticResource AmberBannerBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="10,6"
-                        Margin="0,6,0,0">
-                    <TextBlock Text="{Binding LockedDllsWarningText}"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               TextWrapping="Wrap" />
-                </Border>
-            </StackPanel>
-        </Border>
+                <!-- STEP 1: Choose Where to Install -->
+                <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
 
-        <!-- GPU Selection (Simple Default) + Collapsible Advanced Feature Overrides -->
-        <Border Grid.Row="2" Style="{StaticResource SectionCardStyle}" Margin="0,0,0,10">
-            <StackPanel>
-                <Grid Margin="0,0,0,8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="Select Your Graphics Card" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <TextBlock Text="Pick your NVIDIA GPU family — the right DLL package is chosen automatically."
-                                   FontSize="12"
-                                   Opacity="0.72"
-                                   Margin="10,0,0,0"
-                                   VerticalAlignment="Center" />
+                            <Border Grid.Column="0" Style="{StaticResource StepNumberBadgeStyle}">
+                                <TextBlock Text="1" Foreground="White" FontWeight="Bold" FontSize="12.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Where do you want to install?" FontSize="13.5" FontWeight="SemiBold" />
+                            </StackPanel>
+
+                            <Button Grid.Column="2"
+                                    Content="Open Folder"
+                                    Command="{Binding OpenTargetFolderCommand}"
+                                    Padding="10,4"
+                                    FontSize="11.5"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding TargetCards}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton GroupName="TargetAppGroup"
+                                                 Style="{StaticResource GpuCardRadioButtonStyle}"
+                                                 IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                 Command="{Binding DataContext.SelectTargetCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                 CommandParameter="{Binding}"
+                                                 IsEnabled="{Binding DataContext.IsBusy, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBool}}"
+                                                 Margin="0,0,8,0"
+                                                 ToolTip="{Binding Path}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="#94A3B8" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDetected}" Value="True">
+                                                                    <Setter Property="Fill" Value="#F59E0B" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding DirectoryExists}" Value="True">
+                                                                    <Setter Property="Fill" Value="#22C55E" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding Subtitle}"
+                                                           FontSize="11.5"
+                                                           Opacity="0.76"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Margin="2,8,0,0" FontSize="11.5" Opacity="0.65" TextTrimming="CharacterEllipsis" ToolTip="{Binding TargetDirectory}">
+                            <Run Text="Target folder: " />
+                            <Run Text="{Binding TargetDirectory, Mode=OneWay}" FontFamily="Consolas" />
+                        </TextBlock>
                     </StackPanel>
+                </Border>
 
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding SelectedPackageSummary}"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               Opacity="0.82"
-                               VerticalAlignment="Center" />
-                </Grid>
+                <!-- STEP 2: Choose Your NVIDIA Graphics Card -->
+                <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
 
-                <!-- 3 Clean GPU Family Cards -->
-                <UniformGrid Columns="3" Margin="0,0,0,8">
-                    <RadioButton GroupName="GpuTierGroup"
-                                 Style="{StaticResource GpuCardRadioButtonStyle}"
-                                 IsChecked="{Binding IsRtx4050Selected, Mode=TwoWay}"
-                                 Margin="0,0,8,0">
-                        <StackPanel>
-                            <WrapPanel VerticalAlignment="Center">
-                                <TextBlock Text="GeForce RTX 40 / 50" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Border Visibility="{Binding IsRtx4050Recommended, Converter={StaticResource BoolToVis}}"
-                                        Background="{StaticResource GreenPillBgBrush}"
-                                        CornerRadius="8"
-                                        Padding="6,1"
-                                        Margin="6,0,0,0"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
-                                </Border>
+                            <Border Grid.Column="0" Style="{StaticResource StepNumberBadgeStyle}">
+                                <TextBlock Text="2" Foreground="White" FontWeight="Bold" FontSize="12.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+
+                            <TextBlock Grid.Column="1"
+                                       Text="Which NVIDIA graphics card do you have?"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding SelectedPackageSummary}"
+                                       FontSize="12"
+                                       Opacity="0.72"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <UniformGrid Columns="3">
+                            <RadioButton GroupName="GpuTierGroup"
+                                         Style="{StaticResource GpuCardRadioButtonStyle}"
+                                         IsChecked="{Binding IsRtx4050Selected, Mode=TwoWay}"
+                                         Margin="0,0,8,0">
+                                <StackPanel>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <TextBlock Text="GeForce RTX 40 / 50" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Visibility="{Binding IsRtx4050Recommended, Converter={StaticResource BoolToVis}}"
+                                                Background="{StaticResource GreenPillBgBrush}"
+                                                CornerRadius="8"
+                                                Padding="6,1"
+                                                Margin="6,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
+                                        </Border>
+                                    </WrapPanel>
+                                    <TextBlock Text="Full package: DLSS, Ray Reconstruction, Reflex &amp; Frame Generation"
+                                               FontSize="11.5"
+                                               Opacity="0.76"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+
+                            <RadioButton GroupName="GpuTierGroup"
+                                         Style="{StaticResource GpuCardRadioButtonStyle}"
+                                         IsChecked="{Binding IsRtx2030Selected, Mode=TwoWay}"
+                                         Margin="4,0,4,0">
+                                <StackPanel>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <TextBlock Text="GeForce RTX 20 / 30" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Visibility="{Binding IsRtx2030Recommended, Converter={StaticResource BoolToVis}}"
+                                                Background="{StaticResource GreenPillBgBrush}"
+                                                CornerRadius="8"
+                                                Padding="6,1"
+                                                Margin="6,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
+                                        </Border>
+                                    </WrapPanel>
+                                    <TextBlock Text="DLSS, DLAA, Ray Reconstruction &amp; Reflex (no Frame Gen)"
+                                               FontSize="11.5"
+                                               Opacity="0.76"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+
+                            <RadioButton GroupName="GpuTierGroup"
+                                         Style="{StaticResource GpuCardRadioButtonStyle}"
+                                         IsChecked="{Binding IsGtxSelected, Mode=TwoWay}"
+                                         Margin="8,0,0,0">
+                                <StackPanel>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <TextBlock Text="GeForce GTX 900 / 10 / 16" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Visibility="{Binding IsGtxRecommended, Converter={StaticResource BoolToVis}}"
+                                                Background="{StaticResource GreenPillBgBrush}"
+                                                CornerRadius="8"
+                                                Padding="6,1"
+                                                Margin="6,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
+                                        </Border>
+                                    </WrapPanel>
+                                    <TextBlock Text="NVIDIA Reflex Low Latency only (no DLSS)"
+                                               FontSize="11.5"
+                                               Opacity="0.76"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+                        </UniformGrid>
+
+                        <TextBlock Visibility="{Binding IsCustomFeatureSelection, Converter={StaticResource BoolToVis}}"
+                                   Text="Custom feature selection is active under Technical Details &amp; Advanced below. Click any GPU card above to reset."
+                                   FontSize="11.5"
+                                   Opacity="0.76"
+                                   Margin="2,7,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- STEP 3: Install Official NVIDIA Files -->
+                <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource StepNumberBadgeStyle}">
+                                <TextBlock Text="3" Foreground="White" FontWeight="Bold" FontSize="12.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Install official NVIDIA files" FontSize="13.5" FontWeight="SemiBold" />
+                                <TextBlock Text="All files are verified for NVIDIA's official digital signature before anything is written."
+                                           FontSize="11.5"
+                                           Opacity="0.72" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Primary Recommended CTA -->
+                        <Button Style="{StaticResource PrimaryActionButtonStyle}"
+                                Command="{Binding OpenGitHubDownloadDialogCommand}"
+                                IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                HorizontalAlignment="Stretch"
+                                Margin="0,0,0,10">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding PrimaryDownloadButtonText}"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="Recommended — fetches directly from NVIDIA's official GitHub releases after you accept NVIDIA's license"
+                                           FontSize="11.5"
+                                           Opacity="0.9"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Offline & Uninstall Secondary Row -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="Or offline:"
+                                           FontSize="12"
+                                           Opacity="0.72"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0" />
+                                <Button Content="Copy from Installed Games..."
+                                        Command="{Binding OpenGameScanDialogCommand}"
+                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                        Padding="11,6"
+                                        FontSize="12"
+                                        Margin="0,0,6,0"
+                                        ToolTip="Scan Steam, Epic Games, GOG, or custom game folders for verified NVIDIA DLLs" />
+                                <Button Content="Import ZIP..."
+                                        Command="{Binding ImportFromZipCommand}"
+                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                        Padding="11,6"
+                                        FontSize="12"
+                                        Margin="0,0,6,0"
+                                        ToolTip="Extract &amp; verify DLLs from a locally downloaded NVIDIA SDK ZIP" />
+                                <Button Content="Import Folder..."
+                                        Command="{Binding ImportFromFolderCommand}"
+                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                        Padding="11,6"
+                                        FontSize="12"
+                                        ToolTip="Import verified NVIDIA DLLs from a local folder" />
                             </WrapPanel>
-                            <TextBlock Text="Full package: DLSS, DLAA, Ray Reconstruction, Reflex &amp; Frame Generation (10 DLLs)"
-                                       FontSize="11.5"
-                                       Opacity="0.76"
-                                       TextWrapping="Wrap"
-                                       Margin="0,3,0,0" />
-                        </StackPanel>
-                    </RadioButton>
 
-                    <RadioButton GroupName="GpuTierGroup"
-                                 Style="{StaticResource GpuCardRadioButtonStyle}"
-                                 IsChecked="{Binding IsRtx2030Selected, Mode=TwoWay}"
-                                 Margin="4,0,4,0">
-                        <StackPanel>
-                            <WrapPanel VerticalAlignment="Center">
-                                <TextBlock Text="GeForce RTX 20 / 30" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Border Visibility="{Binding IsRtx2030Recommended, Converter={StaticResource BoolToVis}}"
-                                        Background="{StaticResource GreenPillBgBrush}"
-                                        CornerRadius="8"
-                                        Padding="6,1"
-                                        Margin="6,0,0,0"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
-                                </Border>
-                            </WrapPanel>
-                            <TextBlock Text="DLSS, DLAA, Ray Reconstruction &amp; Reflex — without Frame Generation (8 DLLs)"
-                                       FontSize="11.5"
-                                       Opacity="0.76"
-                                       TextWrapping="Wrap"
-                                       Margin="0,3,0,0" />
-                        </StackPanel>
-                    </RadioButton>
+                            <Button Grid.Column="1"
+                                    Content="Remove Plugins"
+                                    Command="{Binding UninstallPluginsCommand}"
+                                    Padding="12,6"
+                                    FontSize="12"
+                                    ToolTip="Cleanly removes only the installed Streamline / DLSS DLLs from the target folder" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
 
-                    <RadioButton GroupName="GpuTierGroup"
-                                 Style="{StaticResource GpuCardRadioButtonStyle}"
-                                 IsChecked="{Binding IsGtxSelected, Mode=TwoWay}"
-                                 Margin="8,0,0,0">
-                        <StackPanel>
-                            <WrapPanel VerticalAlignment="Center">
-                                <TextBlock Text="GeForce GTX 900 / 10 / 16" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Border Visibility="{Binding IsGtxRecommended, Converter={StaticResource BoolToVis}}"
-                                        Background="{StaticResource GreenPillBgBrush}"
-                                        CornerRadius="8"
-                                        Padding="6,1"
-                                        Margin="6,0,0,0"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="Your GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource GreenPillFgBrush}" />
-                                </Border>
-                            </WrapPanel>
-                            <TextBlock Text="NVIDIA Reflex Low Latency only — no DLSS features (4 DLLs)"
-                                       FontSize="11.5"
-                                       Opacity="0.76"
-                                       TextWrapping="Wrap"
-                                       Margin="0,3,0,0" />
-                        </StackPanel>
-                    </RadioButton>
-                </UniformGrid>
+                <!-- COLLAPSIBLE TECHNICAL DETAILS & ADVANCED (closed by default) -->
+                <Expander Header="{Binding TechnicalDetailsHeader}"
+                          IsExpanded="{Binding IsTechnicalDetailsExpanded}"
+                          FontSize="12.5"
+                          FontWeight="SemiBold"
+                          Margin="2,2,2,4">
+                    <Border Style="{StaticResource SectionCardStyle}" Margin="0,8,0,4">
+                        <StackPanel TextElement.FontWeight="Normal">
 
-                <!-- Collapsible Advanced Custom Feature Checkboxes (hidden by default) -->
-                <Expander Header="{Binding AdvancedExpanderHeader}"
-                          IsExpanded="{Binding IsAdvancedExpanded}"
-                          FontSize="12"
-                          Margin="0,0,0,8">
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}"
-                            BorderBrush="{StaticResource SubtleCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6"
-                            Padding="10,8"
-                            Margin="0,6,0,0">
-                        <StackPanel>
+                            <!-- Manual Path & Refresh -->
+                            <TextBlock Text="Target Folder Path" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding TargetDirectory, UpdateSourceTrigger=PropertyChanged}"
+                                         VerticalContentAlignment="Center"
+                                         KeyDown="TargetDirectoryBox_KeyDown"
+                                         LostFocus="TargetDirectoryBox_LostFocus"
+                                         Margin="0,0,6,0" />
+                                <Button Grid.Column="1"
+                                        Content="Browse..."
+                                        Command="{Binding BrowseTargetFolderCommand}"
+                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                        Padding="10,5"
+                                        Margin="0,0,6,0" />
+                                <Button Grid.Column="2"
+                                        Content="Refresh"
+                                        Command="{Binding RefreshStatusCommand}"
+                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                        Padding="10,5" />
+                            </Grid>
+
+                            <!-- Custom Feature Checkboxes -->
+                            <TextBlock Text="Custom Feature Selection" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6" />
                             <WrapPanel Margin="0,0,0,6">
                                 <CheckBox Content="Base (Always required)"
                                           IsChecked="True"
@@ -328,210 +478,129 @@
                                 <CheckBox Content="NVIDIA Reflex (GTX 900+ / RTX)"
                                           IsChecked="{Binding IncludeReflex}"
                                           IsEnabled="{Binding IsReflexLockedByFg, Converter={StaticResource InverseBool}}"
-                                          ToolTip="Required automatically when DLSS Frame Generation is selected."
                                           Margin="0,0,16,6" />
                                 <CheckBox Content="DLSS Frame Generation (RTX 40 / 50 + HAGS)"
                                           IsChecked="{Binding IncludeDlssFg}"
                                           Margin="0,0,0,6" />
                             </WrapPanel>
-                            <StackPanel Orientation="Horizontal">
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                 <Button Content="Minimal: DLSS SR / DLAA Only (4 DLLs)"
                                         Command="{Binding ApplyFeaturePresetCommand}"
                                         CommandParameter="SR"
                                         Padding="10,3"
-                                        FontSize="11.5"
-                                        ToolTip="Base + DLSS Super Resolution &amp; DLAA only (4 DLLs)" />
+                                        FontSize="11.5" />
                             </StackPanel>
+
+                            <!-- Feature Readiness Badges -->
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,12">
+                                <TextBlock Text="Feature readiness:"
+                                           FontSize="12"
+                                           Opacity="0.78"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0" />
+                                <ItemsControl ItemsSource="{Binding FeatureBadges}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="10"
+                                                    Padding="8,2"
+                                                    Margin="0,0,6,0"
+                                                    Background="{Binding IsComplete, Converter={StaticResource ReadinessBg}}"
+                                                    ToolTip="{Binding Tooltip}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding ShortCode}" FontWeight="SemiBold" FontSize="11.5" Foreground="{Binding IsComplete, Converter={StaticResource ReadinessFg}}" />
+                                                    <TextBlock Text=": " FontSize="11.5" Foreground="{Binding IsComplete, Converter={StaticResource ReadinessFg}}" />
+                                                    <TextBlock Text="{Binding StatusText}" FontSize="11.5" Foreground="{Binding IsComplete, Converter={StaticResource ReadinessFg}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Strict 10-DLL Verification Table -->
+                            <TextBlock Text="Whitelisted x64 DLL Verification (PE64 + WinVerifyTrust NVIDIA Corporation)"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,6" />
+
+                            <DataGrid ItemsSource="{Binding DllRows}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      CanUserReorderColumns="False"
+                                      SelectionMode="Single"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      BorderThickness="1"
+                                      BorderBrush="{StaticResource SubtleCardBorderBrush}"
+                                      RowHeight="32"
+                                      MaxHeight="360">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="DLL File" Binding="{Binding FileName}" Width="155" FontFamily="Consolas" FontWeight="SemiBold" />
+                                    <DataGridTextColumn Header="Feature" Binding="{Binding FeatureGroupName}" Width="82" />
+                                    <DataGridTemplateColumn Header="In Pack" Width="64">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="—" />
+                                                            <Setter Property="Opacity" Value="0.45" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSelectedInPackage}" Value="True">
+                                                                    <Setter Property="Text" Value="Yes" />
+                                                                    <Setter Property="Opacity" Value="1" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Status" Width="90">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="10"
+                                                        Padding="8,2"
+                                                        HorizontalAlignment="Left"
+                                                        VerticalAlignment="Center"
+                                                        Background="{Binding State, Converter={StaticResource DllStateBg}}">
+                                                    <TextBlock Text="{Binding StateLabel}" FontSize="11.5" FontWeight="SemiBold" Foreground="{Binding State, Converter={StaticResource DllStateFg}}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Version" Binding="{Binding VersionDisplay}" Width="105" FontFamily="Consolas" />
+                                    <DataGridTextColumn Header="Arch" Binding="{Binding ArchitectureDisplay}" Width="110" />
+                                    <DataGridTemplateColumn Header="Authenticode Signature" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding SignatureDisplay}"
+                                                           ToolTip="{Binding SignatureTooltip}"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{Binding State, Converter={StaticResource DllStateFg}}" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
                         </StackPanel>
                     </Border>
                 </Expander>
-
-                <!-- Live Feature Readiness Badges -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Installed status:"
-                               FontSize="12"
-                               Opacity="0.78"
-                               VerticalAlignment="Center"
-                               Margin="0,0,10,0" />
-                    <ItemsControl ItemsSource="{Binding FeatureBadges}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border CornerRadius="12"
-                                        Padding="10,3"
-                                        Margin="0,0,8,0"
-                                        Background="{Binding IsComplete, Converter={StaticResource ReadinessBg}}"
-                                        ToolTip="{Binding Tooltip}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding ShortCode}"
-                                                   FontWeight="SemiBold"
-                                                   FontSize="11.5"
-                                                   Foreground="{Binding IsComplete, Converter={StaticResource ReadinessFg}}" />
-                                        <TextBlock Text=": "
-                                                   FontSize="11.5"
-                                                   Foreground="{Binding IsComplete, Converter={StaticResource ReadinessFg}}" />
-                                        <TextBlock Text="{Binding StatusText}"
-                                                   FontSize="11.5"
-                                                   Foreground="{Binding IsComplete, Converter={StaticResource ReadinessFg}}" />
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
             </StackPanel>
-        </Border>
+        </ScrollViewer>
 
-        <!-- 10-DLL Whitelist Status Grid -->
-        <Border Grid.Row="3" Style="{StaticResource SectionCardStyle}" Padding="10" Margin="0,0,0,10">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <TextBlock Grid.Row="0"
-                           Text="Whitelisted x64 DLL Status (Strict 10-File Policy — PE64 + WinVerifyTrust NVIDIA Corporation)"
-                           Style="{StaticResource SectionTitleStyle}"
-                           Margin="4,2,4,8" />
-
-                <DataGrid Grid.Row="1"
-                          ItemsSource="{Binding DllRows}"
-                          AutoGenerateColumns="False"
-                          IsReadOnly="True"
-                          CanUserAddRows="False"
-                          CanUserDeleteRows="False"
-                          CanUserReorderColumns="False"
-                          SelectionMode="Single"
-                          HeadersVisibility="Column"
-                          GridLinesVisibility="Horizontal"
-                          BorderThickness="0"
-                          RowHeight="34">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="DLL File"
-                                            Binding="{Binding FileName}"
-                                            Width="165"
-                                            FontFamily="Consolas"
-                                            FontWeight="SemiBold" />
-
-                        <DataGridTextColumn Header="Feature"
-                                            Binding="{Binding FeatureGroupName}"
-                                            Width="90" />
-
-                        <DataGridTemplateColumn Header="Selected" Width="76">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Text" Value="—" />
-                                                <Setter Property="Opacity" Value="0.45" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelectedInPackage}" Value="True">
-                                                        <Setter Property="Text" Value="Yes" />
-                                                        <Setter Property="Opacity" Value="1" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-
-                        <DataGridTemplateColumn Header="Status" Width="98">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Border CornerRadius="10"
-                                            Padding="8,2"
-                                            HorizontalAlignment="Left"
-                                            VerticalAlignment="Center"
-                                            Background="{Binding State, Converter={StaticResource DllStateBg}}">
-                                        <TextBlock Text="{Binding StateLabel}"
-                                                   FontSize="11.5"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{Binding State, Converter={StaticResource DllStateFg}}" />
-                                    </Border>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-
-                        <DataGridTextColumn Header="File Version"
-                                            Binding="{Binding VersionDisplay}"
-                                            Width="115"
-                                            FontFamily="Consolas" />
-
-                        <DataGridTextColumn Header="Architecture"
-                                            Binding="{Binding ArchitectureDisplay}"
-                                            Width="120" />
-
-                        <DataGridTemplateColumn Header="Authenticode Signature" Width="*">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding SignatureDisplay}"
-                                               ToolTip="{Binding SignatureTooltip}"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"
-                                               Foreground="{Binding State, Converter={StaticResource DllStateFg}}" />
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Grid>
-        </Border>
-
-        <!-- Action Bar -->
-        <Grid Grid.Row="4" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
-                <Button Content="Import Folder..."
-                        Command="{Binding ImportFromFolderCommand}"
-                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
-                        Padding="14,8"
-                        Margin="0,0,8,0"
-                        ToolTip="Scan a local folder for verified NVIDIA-signed x64 DLLs (offline-friendly)" />
-
-                <Button Content="Import ZIP..."
-                        Command="{Binding ImportFromZipCommand}"
-                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
-                        Padding="14,8"
-                        Margin="0,0,8,0"
-                        ToolTip="Extract &amp; verify release x64 DLLs from a locally downloaded Streamline or DLSS ZIP archive" />
-
-                <Button Content="Scan Local Games..."
-                        Command="{Binding OpenGameScanDialogCommand}"
-                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
-                        Padding="14,8"
-                        Margin="0,0,8,0"
-                        ToolTip="Scan local Steam, Epic Games, GOG, or custom game folders for verified NVIDIA-signed DLLs" />
-
-                <Button Content="Download from NVIDIA GitHub..."
-                        Command="{Binding OpenGitHubDownloadDialogCommand}"
-                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
-                        Padding="14,8"
-                        FontWeight="SemiBold"
-                        ToolTip="User-initiated direct download from NVIDIA's official GitHub releases with explicit license confirmation" />
-            </WrapPanel>
-
-            <Button Grid.Column="1"
-                    Content="Clean / Uninstall Plugins"
-                    Command="{Binding UninstallPluginsCommand}"
-                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
-                    Padding="14,8"
-                    ToolTip="Removes only the 10 whitelisted Streamline / DLSS DLLs from the target folder" />
-        </Grid>
-
-        <!-- Status Bar -->
-        <Grid Grid.Row="5">
+        <!-- Clean Footer Status Bar -->
+        <Grid Grid.Row="2" Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -546,14 +615,14 @@
                        TextTrimming="CharacterEllipsis" />
 
             <TextBlock Grid.Column="1"
-                       Text="Tip: Close Wildfire (or any target app) before updating or uninstalling DLLs."
+                       Text="Tip: Close Wildfire before updating or removing plugins."
                        FontSize="11.5"
-                       Opacity="0.65"
+                       Opacity="0.62"
                        VerticalAlignment="Center"
                        Margin="12,0,0,0" />
 
             <ProgressBar Grid.Column="2"
-                         Width="120"
+                         Width="110"
                          Height="6"
                          IsIndeterminate="True"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"

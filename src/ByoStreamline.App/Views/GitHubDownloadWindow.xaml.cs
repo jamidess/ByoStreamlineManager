@@ -25,6 +25,16 @@ public partial class GitHubDownloadWindow : Window
             });
         };
 
+        // User explicitly clicked "Download & Install Official Files from NVIDIA...",
+        // so fetch public release metadata automatically (zero binaries downloaded until consent).
+        Loaded += async (_, _) =>
+        {
+            if (_viewModel.FetchReleasesCommand.CanExecute(null))
+            {
+                await _viewModel.FetchReleasesCommand.ExecuteAsync(null);
+            }
+        };
+
         Closed += (_, _) => _viewModel.Dispose();
     }
 

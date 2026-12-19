@@ -170,9 +170,9 @@
                     Padding="16,8"
                     Margin="0,0,8,0" />
             <Button Content="Install Selected Verified DLLs"
+                    Style="{StaticResource PrimaryActionButtonStyle}"
                     Command="{Binding InstallSelectedCommand}"
-                    Padding="18,8"
-                    FontWeight="SemiBold" />
+                    Padding="18,8" />
         </StackPanel>
     </Grid>
 </Window>

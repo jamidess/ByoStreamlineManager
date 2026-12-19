@@ -5,6 +5,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using ByoStreamline.App.Converters;
 using ByoStreamline.App.Views;
 using ByoStreamline.Core.Catalog;
 using ByoStreamline.Core.Discovery;
@@ -25,8 +26,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool _suppressPresetUpdates;
     private bool _userHasChosenSelection;
+    private TargetDirectoryStatus? _lastDirectoryStatus;
 
-    public ObservableCollection<TargetPreset> Presets { get; } = [];
+    public ObservableCollection<TargetCardViewModel> TargetCards { get; } = [];
     public ObservableCollection<DllRowViewModel> DllRows { get; } = [];
     public ObservableCollection<FeatureBadgeViewModel> FeatureBadges { get; } = [];
 
@@ -34,7 +36,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string _targetDirectory = string.Empty;
 
     [ObservableProperty]
-    private string _hardwareHintText = "Detecting GPU and Windows HAGS status...";
+    private string _hardwareHintText = "Detecting graphics card...";
 
     [ObservableProperty]
     private bool _includeDlssSr = true;
@@ -61,6 +63,9 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isGtxSelected;
 
     [ObservableProperty]
+    private bool _isCustomFeatureSelection;
+
+    [ObservableProperty]
     private bool _isRtx4050Recommended;
 
     [ObservableProperty]
@@ -70,13 +75,32 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isGtxRecommended;
 
     [ObservableProperty]
-    private bool _isAdvancedExpanded;
+    private bool _isTechnicalDetailsExpanded;
 
     [ObservableProperty]
-    private string _advancedExpanderHeader = "Advanced: Customize individual features";
+    private string _technicalDetailsHeader = "Technical Details & Advanced (0 / 10 verified • DLL list, signatures & custom options)";
 
     [ObservableProperty]
     private string _selectedPackageSummary = string.Empty;
+
+    [ObservableProperty]
+    private OverallBannerKind _overallStatusKind = OverallBannerKind.NotInstalled;
+
+    [ObservableProperty]
+    private string _overallStatusIcon = "i";
+
+    [ObservableProperty]
+    private string _overallStatusTitle = "Checking installed plugins...";
+
+    [ObservableProperty]
+    private string _overallStatusSubtitle = "Follow Steps 1–3 below to install official NVIDIA-signed plugins.";
+
+    [ObservableProperty]
+    private string _primaryDownloadButtonText = "Download & Install Official Files from NVIDIA...";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UninstallPluginsCommand))]
+    private bool _hasInstalledDlls;
 
     [ObservableProperty]
     private bool _hasReparsePointWarning;
@@ -97,13 +121,11 @@ public sealed partial class MainViewModel : ObservableObject
     private string _lockedDllsWarningText = string.Empty;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UninstallPluginsCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
-    private string _statusMessage = "Ready. Select a target directory and choose an import source.";
-
-    [ObservableProperty]
-    private string _installedSummaryBadge = "0 / 10 verified";
+    private string _statusMessage = "Ready. Follow Steps 1–3 above to install verified NVIDIA plugins.";
 
     public MainViewModel(
         IDllVerifier verifier,
@@ -124,13 +146,8 @@ public sealed partial class MainViewModel : ObservableObject
     private void LoadInitialState()
     {
         var detectedPresets = TargetPresetDetector.DetectPresets();
-        Presets.Clear();
-        foreach (var preset in detectedPresets)
-        {
-            Presets.Add(preset);
-        }
-
         TargetDirectory = TargetPresetDetector.GetRecommendedDefaultTarget(detectedPresets);
+        RebuildTargetCards(detectedPresets);
         UpdatePackageSelectionSummary();
 
         // Read-only local registry hardware hint on background thread (zero network).
@@ -145,6 +162,46 @@ public sealed partial class MainViewModel : ObservableObject
             TaskScheduler.Default);
 
         _ = RefreshStatusAsync();
+    }
+
+    private void RebuildTargetCards(IReadOnlyList<TargetPreset> presets)
+    {
+        var current = NormalizePathSafe(TargetDirectory);
+        TargetCards.Clear();
+
+        var matchedAnyPreset = false;
+        foreach (var preset in presets)
+        {
+            var isMatch = string.Equals(NormalizePathSafe(preset.Path), current, StringComparison.OrdinalIgnoreCase);
+            if (isMatch)
+            {
+                matchedAnyPreset = true;
+            }
+
+            var subtitle = preset.DirectoryExists
+                ? "Plugin folder found"
+                : preset.ParentAppDetected
+                    ? "App detected (ready)"
+                    : "Will create folder";
+
+            TargetCards.Add(new TargetCardViewModel(
+                label: preset.Label,
+                path: preset.Path,
+                subtitle: subtitle,
+                isCustomPicker: false,
+                isDetected: preset.ParentAppDetected || preset.DirectoryExists,
+                directoryExists: preset.DirectoryExists,
+                isSelected: isMatch));
+        }
+
+        TargetCards.Add(new TargetCardViewModel(
+            label: "Custom Folder...",
+            path: matchedAnyPreset ? string.Empty : TargetDirectory,
+            subtitle: matchedAnyPreset ? "Pick any other app" : "Custom path selected",
+            isCustomPicker: true,
+            isDetected: !matchedAnyPreset,
+            directoryExists: !matchedAnyPreset && Directory.Exists(TargetDirectory),
+            isSelected: !matchedAnyPreset));
     }
 
     private void ApplyHardwareHint(SystemHardwareHint hint)
@@ -185,19 +242,6 @@ public sealed partial class MainViewModel : ObservableObject
         OnFeatureSelectionChanged();
     }
 
-    private void OnFeatureSelectionChanged()
-    {
-        if (_suppressPresetUpdates)
-        {
-            return;
-        }
-
-        _userHasChosenSelection = true;
-        SyncPresetRadioState();
-        UpdatePackageSelectionSummary();
-        UpdateRowSelectionFlags();
-    }
-
     partial void OnIsRtx4050SelectedChanged(bool value)
     {
         if (value && !_suppressPresetUpdates)
@@ -222,6 +266,20 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    private void OnFeatureSelectionChanged()
+    {
+        if (_suppressPresetUpdates)
+        {
+            return;
+        }
+
+        _userHasChosenSelection = true;
+        SyncPresetRadioState();
+        UpdatePackageSelectionSummary();
+        UpdateRowSelectionFlags();
+        UpdateOverallStatusBanner();
+    }
+
     private void SyncPresetRadioState()
     {
         var matching = DllCatalog.DetectMatchingPreset(GetSelectedFeatures());
@@ -232,6 +290,7 @@ public sealed partial class MainViewModel : ObservableObject
             IsRtx4050Selected = matching == FeaturePreset.Rtx4050Full;
             IsRtx2030Selected = matching == FeaturePreset.Rtx2030Recommended;
             IsGtxSelected = matching == FeaturePreset.ReflexOnly;
+            IsCustomFeatureSelection = matching is FeaturePreset.Custom or FeaturePreset.DlssSuperResolutionOnly;
         }
         finally
         {
@@ -259,16 +318,12 @@ public sealed partial class MainViewModel : ObservableObject
 
         SelectedPackageSummary = matching switch
         {
-            FeaturePreset.Rtx4050Full => $"RTX 40 / 50 Full ({dlls.Count} of 10 DLLs)",
-            FeaturePreset.Rtx2030Recommended => $"RTX 20 / 30 Package ({dlls.Count} of 10 DLLs)",
-            FeaturePreset.ReflexOnly => $"GTX Reflex Only ({dlls.Count} of 10 DLLs)",
-            FeaturePreset.DlssSuperResolutionOnly => $"Custom: DLSS SR / DLAA Only ({dlls.Count} of 10 DLLs)",
-            _ => $"Custom selection ({dlls.Count} of 10 DLLs)",
+            FeaturePreset.Rtx4050Full => $"GeForce RTX 40 / 50 ({dlls.Count} files)",
+            FeaturePreset.Rtx2030Recommended => $"GeForce RTX 20 / 30 ({dlls.Count} files)",
+            FeaturePreset.ReflexOnly => $"GeForce GTX ({dlls.Count} files)",
+            FeaturePreset.DlssSuperResolutionOnly => $"Custom: DLSS SR / DLAA only ({dlls.Count} files)",
+            _ => $"Custom selection ({dlls.Count} files)",
         };
-
-        AdvancedExpanderHeader = matching is FeaturePreset.Custom or FeaturePreset.DlssSuperResolutionOnly
-            ? $"Advanced: Customize individual features  •  {SelectedPackageSummary}"
-            : "Advanced: Customize individual features";
     }
 
     private void UpdateRowSelectionFlags()
@@ -289,14 +344,20 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SelectPreset(TargetPreset? preset)
+    private void SelectTargetCard(TargetCardViewModel? card)
     {
-        if (preset is null)
+        if (card is null)
         {
             return;
         }
 
-        TargetDirectory = preset.Path;
+        if (card.IsCustomPicker)
+        {
+            BrowseTargetFolder();
+            return;
+        }
+
+        TargetDirectory = card.Path;
         _ = RefreshStatusAsync();
     }
 
@@ -340,6 +401,7 @@ public sealed partial class MainViewModel : ObservableObject
         SyncPresetRadioState();
         UpdatePackageSelectionSummary();
         UpdateRowSelectionFlags();
+        UpdateOverallStatusBanner();
     }
 
     [RelayCommand]
@@ -361,6 +423,11 @@ public sealed partial class MainViewModel : ObservableObject
             TargetDirectory = dialog.FolderName;
             _ = RefreshStatusAsync();
         }
+        else
+        {
+            // Keep previously selected card checked if user cancelled the folder dialog.
+            RebuildTargetCards(TargetPresetDetector.DetectPresets());
+        }
     }
 
     [RelayCommand]
@@ -375,8 +442,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (!Directory.Exists(normalized))
         {
             var answer = MessageBox.Show(
-                $"The target directory does not exist yet:\n\n{normalized}\n\nCreate it now?",
-                "Create Target Directory",
+                $"The target folder does not exist yet:\n\n{normalized}\n\nCreate it now?",
+                "Create Target Folder",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
 
@@ -391,7 +458,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "Cannot Create Directory", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(ex.Message, "Cannot Create Folder", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
         }
@@ -412,18 +479,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var status = await Task.Run(() => _inspector.Inspect(target));
             ApplyDirectoryStatus(status);
-
-            // Also refresh preset existence indicators.
-            var refreshedPresets = TargetPresetDetector.DetectPresets();
-            Presets.Clear();
-            foreach (var p in refreshedPresets)
-            {
-                Presets.Add(p);
-            }
+            RebuildTargetCards(TargetPresetDetector.DetectPresets());
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Error inspecting target directory: {ex.Message}";
+            StatusMessage = $"Error checking target folder: {ex.Message}";
         }
         finally
         {
@@ -441,7 +501,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         var dialog = new OpenFolderDialog
         {
-            Title = "Select Local Folder Containing NVIDIA-Signed Streamline / DLSS DLLs",
+            Title = "Select Local Folder Containing Official NVIDIA Streamline / DLSS DLLs",
             Multiselect = false,
         };
 
@@ -454,7 +514,7 @@ public sealed partial class MainViewModel : ObservableObject
         var selectedNames = selectedDlls.Select(d => d.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         IsBusy = true;
-        StatusMessage = $"Scanning and verifying DLLs in {dialog.FolderName}...";
+        StatusMessage = $"Checking and verifying DLLs in {dialog.FolderName}...";
         try
         {
             using var session = await _localImporter.ImportFromDirectoryAsync(dialog.FolderName, selectedDlls);
@@ -497,7 +557,7 @@ public sealed partial class MainViewModel : ObservableObject
         var selectedNames = selectedDlls.Select(d => d.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         IsBusy = true;
-        StatusMessage = $"Extracting to staging and verifying {Path.GetFileName(dialog.FileName)}...";
+        StatusMessage = $"Extracting and verifying {Path.GetFileName(dialog.FileName)}...";
         try
         {
             using var session = await _localImporter.ImportFromZipAsync(dialog.FileName, selectedDlls);
@@ -532,7 +592,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (window.ShowDialog() == true && vm.LastInstallSummary is not null)
         {
-            StatusMessage = FormatInstallSummary(vm.LastInstallSummary, "local game scan");
+            StatusMessage = FormatInstallSummary(vm.LastInstallSummary, "installed games");
             await RefreshStatusAsync();
         }
     }
@@ -559,18 +619,20 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    private bool CanUninstallPlugins() => !IsBusy && HasInstalledDlls;
+
+    [RelayCommand(CanExecute = nameof(CanUninstallPlugins))]
     private async Task UninstallPluginsAsync()
     {
         if (!FileSystemSecurity.TryValidateTargetDirectoryPath(TargetDirectory, out var normalizedTarget, out var error))
         {
-            MessageBox.Show(error ?? "Invalid target directory.", "Uninstall Plugins", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(error ?? "Invalid target folder.", "Remove Plugins", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var confirm = MessageBox.Show(
-            $"Remove all installed whitelisted Streamline / DLSS DLLs (up to 10 files) from:\n\n{normalizedTarget}\n\nUnrelated files will NOT be touched.",
-            "Confirm Uninstall Plugins",
+            $"Remove all installed Streamline / DLSS plugin DLLs from:\n\n{normalizedTarget}\n\nOther files in the folder will NOT be touched.",
+            "Confirm Remove Plugins",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
 
@@ -585,20 +647,20 @@ public sealed partial class MainViewModel : ObservableObject
             var summary = await Task.Run(() => _installer.Uninstall(normalizedTarget));
             if (summary.Errors.Count > 0)
             {
-                StatusMessage = $"Removed {summary.RemovedFiles.Count} DLL(s) with {summary.Errors.Count} error(s).";
+                StatusMessage = $"Removed {summary.RemovedFiles.Count} file(s) with {summary.Errors.Count} error(s).";
                 MessageBox.Show(
                     $"Removed {summary.RemovedFiles.Count} file(s).\n\nErrors:\n• " + string.Join("\n• ", summary.Errors),
-                    "Uninstall Completed With Warnings",
+                    "Remove Completed With Warnings",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
             else if (summary.RemovedFiles.Count == 0)
             {
-                StatusMessage = "No whitelisted Streamline / DLSS DLLs were found to remove.";
+                StatusMessage = "No installed Streamline / DLSS DLLs were found to remove.";
             }
             else
             {
-                StatusMessage = $"Cleanly removed {summary.RemovedFiles.Count} whitelisted DLL(s) from target folder.";
+                StatusMessage = $"Cleanly removed {summary.RemovedFiles.Count} plugin DLL(s).";
             }
         }
         finally
@@ -620,10 +682,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var reason = session.RejectedCandidates.Count > 0
                 ? $"Found {session.RejectedCandidates.Count} matching filename(s), but ALL failed security verification (PE64 / Authenticode NVIDIA Corporation)."
-                : "No valid NVIDIA-signed x64 DLLs matching your selected features were found in that source.";
+                : "No valid NVIDIA-signed x64 DLLs matching your selected graphics card package were found in that source.";
 
             StatusMessage = reason;
-            MessageBox.Show(reason, "No Verified DLLs Found", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(reason, "No Verified Files Found", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -643,7 +705,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var lines = new List<string>
             {
-                $"Installed {summary.InstalledCount} verified DLL(s) from {sourceLabel}.",
+                $"Installed {summary.InstalledCount} verified file(s) from {sourceLabel}.",
             };
 
             if (missingFromSource.Count > 0)
@@ -674,8 +736,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (!FileSystemSecurity.TryValidateTargetDirectoryPath(TargetDirectory, out normalizedTarget, out var error))
         {
             MessageBox.Show(
-                error ?? "Please enter a valid local target directory path.",
-                "Invalid Target Directory",
+                error ?? "Please select a valid target folder in Step 1.",
+                "Invalid Target Folder",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return false;
@@ -686,19 +748,21 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void ApplyDirectoryStatus(TargetDirectoryStatus status)
     {
+        _lastDirectoryStatus = status;
+
         HasReparsePointWarning = status.DirectoryHasReparsePointWarning;
         ReparsePointWarningText = status.DirectoryHasReparsePointWarning
-            ? "Security warning: The target directory (or one of its parent folders) is a symbolic link, junction, or reparse point. Installation is blocked for safety."
+            ? "Security warning: The selected folder (or a parent folder) is a symbolic link or junction. Installation is blocked for safety."
             : string.Empty;
 
         HasUnexpectedJsonWarning = status.UnexpectedJsonFiles.Count > 0;
         UnexpectedJsonWarningText = status.UnexpectedJsonFiles.Count > 0
-            ? $"Warning: Unexpected .json file(s) detected in target folder ({string.Join(", ", status.UnexpectedJsonFiles)}). Target applications such as Wildfire reject .json overrides."
+            ? $"Warning: Unexpected .json file(s) found ({string.Join(", ", status.UnexpectedJsonFiles)}). Wildfire rejects .json override files."
             : string.Empty;
 
         HasLockedDllsWarning = status.LockedDlls.Count > 0;
         LockedDllsWarningText = status.LockedDlls.Count > 0
-            ? $"Files in use: {status.LockedDlls.Count} DLL(s) are currently locked by a running application ({string.Join(", ", status.LockedDlls)}). Close the target application (e.g., Wildfire) before updating or uninstalling DLLs."
+            ? $"Application is currently running: {status.LockedDlls.Count} plugin file(s) are in use. Close Wildfire (or the target app) before updating or removing plugins."
             : string.Empty;
 
         var selectedNames = GetSelectedDllDescriptors()
@@ -720,8 +784,6 @@ public sealed partial class MainViewModel : ObservableObject
                 ? "—"
                 : dll.Verification?.PeResult.ArchitectureLabel ?? "Unknown";
 
-            var tooltip = BuildSignatureTooltip(dll);
-
             DllRows.Add(new DllRowViewModel(
                 Descriptor: dll.Descriptor,
                 FileName: dll.Descriptor.FileName,
@@ -732,7 +794,7 @@ public sealed partial class MainViewModel : ObservableObject
                 StateLabel: stateLabel,
                 VersionDisplay: dll.VersionDisplay,
                 SignatureDisplay: dll.SignatureDisplay,
-                SignatureTooltip: tooltip,
+                SignatureTooltip: BuildSignatureTooltip(dll),
                 ArchitectureDisplay: archDisplay));
         }
 
@@ -749,13 +811,66 @@ public sealed partial class MainViewModel : ObservableObject
                 DisplayName: readiness.Feature.DisplayName,
                 GpuRequirement: readiness.Feature.GpuRequirement,
                 IsComplete: readiness.IsComplete,
-                StatusText: readiness.IsComplete ? "Ready" : "Incomplete",
+                StatusText: readiness.IsComplete ? "Ready" : "Missing",
                 Tooltip: tooltip));
         }
 
-        InstalledSummaryBadge = status.InstalledInvalidCount > 0
-            ? $"{status.InstalledValidCount} / 10 verified ({status.InstalledInvalidCount} invalid)"
-            : $"{status.InstalledValidCount} / 10 verified";
+        HasInstalledDlls = status.InstalledValidCount > 0 || status.InstalledInvalidCount > 0;
+
+        TechnicalDetailsHeader = status.InstalledInvalidCount > 0
+            ? $"Technical Details & Advanced  •  {status.InstalledValidCount} / 10 verified ({status.InstalledInvalidCount} invalid)"
+            : $"Technical Details & Advanced  •  {status.InstalledValidCount} / 10 verified (DLL list, signatures & custom options)";
+
+        UpdateOverallStatusBanner();
+    }
+
+    private void UpdateOverallStatusBanner()
+    {
+        if (_lastDirectoryStatus is null)
+        {
+            return;
+        }
+
+        var status = _lastDirectoryStatus;
+        var selectedDlls = GetSelectedDllDescriptors();
+        var selectedNames = selectedDlls.Select(d => d.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var installedForSelection = status.DllStatuses
+            .Count(d => selectedNames.Contains(d.Descriptor.FileName) && d.State == InstalledDllState.InstalledValid);
+        var invalidCount = status.InstalledInvalidCount;
+
+        if (invalidCount > 0)
+        {
+            OverallStatusKind = OverallBannerKind.Error;
+            OverallStatusIcon = "!";
+            OverallStatusTitle = $"Verification failed for {invalidCount} file(s)";
+            OverallStatusSubtitle = "One or more DLLs in this folder did not pass NVIDIA signature checks. Re-install in Step 3 or expand Technical Details below.";
+            PrimaryDownloadButtonText = "Re-download & Repair Official Files from NVIDIA...";
+        }
+        else if (installedForSelection >= selectedDlls.Count && selectedDlls.Count > 0)
+        {
+            OverallStatusKind = OverallBannerKind.Ready;
+            OverallStatusIcon = "✓";
+            OverallStatusTitle = "Installed & Verified — Ready to use";
+            OverallStatusSubtitle = $"All {selectedDlls.Count} official NVIDIA-signed files for {SelectedPackageSummary} are installed and verified.";
+            PrimaryDownloadButtonText = "Update / Re-download Official Files from NVIDIA...";
+        }
+        else if (installedForSelection > 0 || status.InstalledValidCount > 0)
+        {
+            OverallStatusKind = OverallBannerKind.Partial;
+            OverallStatusIcon = "…";
+            OverallStatusTitle = $"Partially installed ({installedForSelection} of {selectedDlls.Count} files ready)";
+            OverallStatusSubtitle = "Click the blue button in Step 3 below to download and install the remaining verified NVIDIA files.";
+            PrimaryDownloadButtonText = "Download & Install Missing Files from NVIDIA...";
+        }
+        else
+        {
+            OverallStatusKind = OverallBannerKind.NotInstalled;
+            OverallStatusIcon = "i";
+            OverallStatusTitle = "Not installed yet";
+            OverallStatusSubtitle = "Just verify Steps 1 & 2 below, then click the blue button in Step 3 to install official NVIDIA files.";
+            PrimaryDownloadButtonText = "Download & Install Official Files from NVIDIA...";
+        }
     }
 
     private static string BuildSignatureTooltip(InstalledDllStatus status)
@@ -801,9 +916,26 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (summary.AllSucceeded)
         {
-            return $"Installed {summary.InstalledCount} verified NVIDIA-signed x64 DLL(s) from {sourceLabel}.";
+            return $"Done! Installed {summary.InstalledCount} verified NVIDIA-signed file(s) from {sourceLabel}.";
         }
 
-        return $"Installed {summary.InstalledCount} DLL(s), rejected {summary.RejectedCount}, errors {summary.ErrorCount} ({sourceLabel}).";
+        return $"Installed {summary.InstalledCount} file(s), rejected {summary.RejectedCount}, errors {summary.ErrorCount} ({sourceLabel}).";
+    }
+
+    private static string NormalizePathSafe(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            return Path.GetFullPath(path.Trim()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        catch
+        {
+            return path.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
     }
 }
