@@ -9,7 +9,7 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <Product>BYO Streamline Manager</Product>
     <Description>Standalone MIT-licensed core library for verifying and managing user-supplied NVIDIA-signed Streamline v2 and DLSS x64 DLLs.</Description>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
