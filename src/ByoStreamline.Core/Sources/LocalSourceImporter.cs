@@ -213,7 +213,8 @@ public sealed class LocalSourceImporter
     public StagedImportSession ImportFromZip(
         string zipPath,
         IEnumerable<DllDescriptor>? filterDlls = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string>? onProgress = null)
     {
         if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
         {
@@ -231,6 +232,7 @@ public sealed class LocalSourceImporter
         var rejected = new List<DllVerificationResult>();
         var warnings = new List<string>();
 
+        onProgress?.Invoke($"Reading archive index ({Path.GetFileName(zipPath)})...");
         using var archive = ZipFile.OpenRead(zipPath);
         var matchedEntries = new List<(DllDescriptor Descriptor, ZipArchiveEntry Entry, int Score)>();
 
@@ -271,9 +273,14 @@ public sealed class LocalSourceImporter
         }
 
         // For each DLL, extract highest-priority (release) candidates first and stop once a verified release candidate is found for SDK zips.
+        var groups = matchedEntries
+            .GroupBy(m => m.Descriptor.FileName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         var index = 0;
-        foreach (var group in matchedEntries.GroupBy(m => m.Descriptor.FileName, StringComparer.OrdinalIgnoreCase))
+        var groupIndex = 0;
+        foreach (var group in groups)
         {
+            groupIndex++;
             var ordered = group.OrderByDescending(m => m.Score).ToList();
             var hasNonDevCandidate = ordered.Any(m => m.Score >= 0);
 
@@ -291,8 +298,10 @@ public sealed class LocalSourceImporter
                 Directory.CreateDirectory(slotDir);
                 var stagedPath = Path.Combine(slotDir, item.Descriptor.FileName);
 
+                onProgress?.Invoke($"Extracting {item.Descriptor.FileName} ({groupIndex}/{groups.Count})...");
                 ExtractEntryWithSizeLimit(item.Entry, stagedPath, MaxSingleDllBytes, cancellationToken);
 
+                onProgress?.Invoke($"Verifying NVIDIA signature for {item.Descriptor.FileName} ({groupIndex}/{groups.Count})...");
                 var verification = _verifier.Verify(stagedPath, item.Descriptor.FileName);
                 if (verification.IsFullyValid)
                 {

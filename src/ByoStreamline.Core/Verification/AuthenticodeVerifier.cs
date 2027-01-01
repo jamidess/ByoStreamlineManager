@@ -9,6 +9,13 @@ namespace ByoStreamline.Core.Verification;
 /// Verifies Windows Authenticode signatures via native WinVerifyTrust (wintrust.dll)
 /// and inspects the verified leaf signer certificate to require an exact Common Name match
 /// (default: "NVIDIA Corporation").
+///
+/// Uses a fast 3-tier strategy so blocked/throttled CRL/OCSP servers (e.g. behind restrictive
+/// firewalls or offline machines) never cause multi-minute freezes:
+/// 1. Instant cache-only full-chain revocation check (zero outbound network).
+/// 2. Bounded online revocation check (short timeout + circuit breaker) ONLY if CRL is uncached.
+/// 3. Offline full-chain + Authenticode digest + Windows Disallowed CTL + leaf CN check
+///    ONLY when online CRL/OCSP endpoints are unreachable.
 /// </summary>
 public sealed class AuthenticodeVerifier
 {
@@ -18,24 +25,53 @@ public sealed class AuthenticodeVerifier
         new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
 
     private const uint WtdUiNone = 2;
+    private const uint WtdRevokeNone = 0;
     private const uint WtdRevokeWholeChain = 1;
     private const uint WtdChoiceFile = 1;
     private const uint WtdStateActionVerify = 1;
     private const uint WtdStateActionClose = 2;
+    private const uint WtdRevocationCheckNone = 0x00000010;
     private const uint WtdRevocationCheckChainExcludeRoot = 0x00000040;
     private const uint WtdCacheOnlyUrlRetrieval = 0x00001000;
 
-    private const int TrustESuccess = 0;
-    private const int TrustENoSignature = unchecked((int)0x800B0100);
-    private const int TrustESubjectFormUnknown = unchecked((int)0x800B0003);
-    private const int TrustESubjectNotTrusted = unchecked((int)0x800B0004);
-    private const int TrustEExplicitDistrust = unchecked((int)0x800B0111);
-    private const int TrustEBadDigest = unchecked((int)0x80096010);
-    private const int CertERevoked = unchecked((int)0x800B010C);
-    private const int CertERevocationFailure = unchecked((int)0x800B010E);
-    private const int CryptERevocationOffline = unchecked((int)0x80092013);
-    private const int CertEUntrustedRoot = unchecked((int)0x800B0109);
-    private const int CertEExpired = unchecked((int)0x800B0101);
+    internal const int TrustESuccess = 0;
+    internal const int TrustENoSignature = unchecked((int)0x800B0100);
+    internal const int TrustESubjectFormUnknown = unchecked((int)0x800B0003);
+    internal const int TrustESubjectNotTrusted = unchecked((int)0x800B0004);
+    internal const int TrustEExplicitDistrust = unchecked((int)0x800B0111);
+    internal const int TrustEBadDigest = unchecked((int)0x80096010);
+    internal const int CertERevoked = unchecked((int)0x800B010C);
+    internal const int CertERevocationFailure = unchecked((int)0x800B010E);
+    internal const int CryptERevocationOffline = unchecked((int)0x80092013);
+    internal const int CertEUntrustedRoot = unchecked((int)0x800B0109);
+    internal const int CertEExpired = unchecked((int)0x800B0101);
+
+    private static readonly TimeSpan DefaultOnlineRevocationTimeout = TimeSpan.FromSeconds(3.5);
+    private static readonly TimeSpan CircuitBreakerCooldown = TimeSpan.FromMinutes(5);
+
+    private readonly Func<string, RevocationCheckMode, RawTrustOutcome> _trustRunner;
+    private readonly TimeSpan _onlineTimeout;
+    private long _onlineRevocationBlockedUntilTicks;
+
+    internal enum RevocationCheckMode
+    {
+        CacheOnlyWholeChain,
+        OnlineWholeChain,
+        OfflineChainNoRevocation,
+    }
+
+    public AuthenticodeVerifier()
+        : this(RunWinVerifyTrust, DefaultOnlineRevocationTimeout)
+    {
+    }
+
+    internal AuthenticodeVerifier(
+        Func<string, RevocationCheckMode, RawTrustOutcome> trustRunner,
+        TimeSpan onlineTimeout)
+    {
+        _trustRunner = trustRunner;
+        _onlineTimeout = onlineTimeout;
+    }
 
     /// <summary>
     /// Verifies the file's Windows Authenticode signature chain and confirms that the
@@ -60,19 +96,49 @@ public sealed class AuthenticodeVerifier
                 SummaryMessage: "File does not exist.");
         }
 
-        var onlineResult = RunWinVerifyTrust(filePath, cacheOnlyUrlRetrieval: false);
+        // Tier 1: Instant cache-only full-chain verification (zero outbound network latency).
+        // Immediately catches unsigned, tampered, untrusted-root, expired, or cached-revoked binaries.
+        var activeResult = _trustRunner(filePath, RevocationCheckMode.CacheOnlyWholeChain);
+        var usedOfflineFallback = false;
 
-        // If online CRL/OCSP check failed solely because the system is offline,
-        // retry using Windows' cached revocation store (never disabling revocation checks).
-        var usedOfflineCache = false;
-        var activeResult = onlineResult;
-        if (onlineResult.ErrorCode is CertERevocationFailure or CryptERevocationOffline)
+        // Tier 2: Only if Tier 1 failed strictly because CRL/OCSP is not cached locally yet,
+        // try a bounded online revocation check unless the circuit breaker is currently open.
+        if (IsOfflineRevocationError(activeResult.ErrorCode))
         {
-            var cachedResult = RunWinVerifyTrust(filePath, cacheOnlyUrlRetrieval: true);
-            if (cachedResult.ErrorCode == TrustESuccess)
+            var onlineAttempted = false;
+            var onlineSucceededOrDecisive = false;
+
+            if (!IsOnlineCircuitBreakerOpen())
             {
-                activeResult = cachedResult;
-                usedOfflineCache = true;
+                onlineAttempted = true;
+                var onlineOutcome = TryRunOnlineWithTimeout(filePath);
+                if (onlineOutcome is not null && !IsOfflineRevocationError(onlineOutcome.ErrorCode))
+                {
+                    activeResult = onlineOutcome;
+                    onlineSucceededOrDecisive = true;
+                }
+                else
+                {
+                    TripOnlineCircuitBreaker();
+                }
+            }
+
+            // Tier 3: Online CRL/OCSP endpoints are unreachable/blocked (e.g. restrictive firewall or offline).
+            // Verify full Authenticode hash digest + trusted Windows Root CA chain + Windows Disallowed CTL +
+            // valid timestamp + exact leaf CN without hanging on unreachable CRL/OCSP URLs.
+            if (!onlineSucceededOrDecisive && (onlineAttempted || IsOnlineCircuitBreakerOpen()))
+            {
+                var offlineChainResult = _trustRunner(filePath, RevocationCheckMode.OfflineChainNoRevocation);
+                if (offlineChainResult.ErrorCode == TrustESuccess)
+                {
+                    activeResult = offlineChainResult;
+                    usedOfflineFallback = true;
+                }
+                else if (!IsOfflineRevocationError(offlineChainResult.ErrorCode))
+                {
+                    // Propagate any real cryptographic/trust error (e.g. bad digest, untrusted root, distrusted).
+                    activeResult = offlineChainResult;
+                }
             }
         }
 
@@ -94,7 +160,7 @@ public sealed class AuthenticodeVerifier
                 Thumbprint: activeResult.Thumbprint,
                 NotBefore: activeResult.NotBefore,
                 NotAfter: activeResult.NotAfter,
-                RevocationCheckedOfflineOnly: usedOfflineCache,
+                RevocationCheckedOfflineOnly: usedOfflineFallback,
                 SummaryMessage: DescribeTrustError(activeResult.ErrorCode));
         }
 
@@ -109,7 +175,7 @@ public sealed class AuthenticodeVerifier
                 Thumbprint: activeResult.Thumbprint,
                 NotBefore: activeResult.NotBefore,
                 NotAfter: activeResult.NotAfter,
-                RevocationCheckedOfflineOnly: usedOfflineCache,
+                RevocationCheckedOfflineOnly: usedOfflineFallback,
                 SummaryMessage: "Signature verified, but leaf signer Common Name (CN) could not be extracted.");
         }
 
@@ -124,12 +190,12 @@ public sealed class AuthenticodeVerifier
                 Thumbprint: activeResult.Thumbprint,
                 NotBefore: activeResult.NotBefore,
                 NotAfter: activeResult.NotAfter,
-                RevocationCheckedOfflineOnly: usedOfflineCache,
+                RevocationCheckedOfflineOnly: usedOfflineFallback,
                 SummaryMessage: $"Signed by \"{activeResult.LeafCommonName}\", expected \"{expectedLeafCommonName}\".");
         }
 
-        var message = usedOfflineCache
-            ? $"Valid Authenticode signature by {activeResult.LeafCommonName} (offline CRL cache)."
+        var message = usedOfflineFallback
+            ? $"Valid Authenticode signature by {activeResult.LeafCommonName} (chain verified; online CRL unreachable)."
             : $"Valid Authenticode signature by {activeResult.LeafCommonName}.";
 
         return new SignatureVerificationResult(
@@ -141,21 +207,56 @@ public sealed class AuthenticodeVerifier
             Thumbprint: activeResult.Thumbprint,
             NotBefore: activeResult.NotBefore,
             NotAfter: activeResult.NotAfter,
-            RevocationCheckedOfflineOnly: usedOfflineCache,
+            RevocationCheckedOfflineOnly: usedOfflineFallback,
             SummaryMessage: message);
     }
 
-    private static RawTrustOutcome RunWinVerifyTrust(string filePath, bool cacheOnlyUrlRetrieval)
+    private static bool IsOfflineRevocationError(int errorCode) =>
+        errorCode is CertERevocationFailure or CryptERevocationOffline;
+
+    private bool IsOnlineCircuitBreakerOpen() =>
+        DateTimeOffset.UtcNow.UtcTicks < Interlocked.Read(ref _onlineRevocationBlockedUntilTicks);
+
+    private void TripOnlineCircuitBreaker()
+    {
+        var untilTicks = DateTimeOffset.UtcNow.Add(CircuitBreakerCooldown).UtcTicks;
+        Interlocked.Exchange(ref _onlineRevocationBlockedUntilTicks, untilTicks);
+    }
+
+    private RawTrustOutcome? TryRunOnlineWithTimeout(string filePath)
+    {
+        var task = Task.Run(() => _trustRunner(filePath, RevocationCheckMode.OnlineWholeChain));
+        try
+        {
+            return task.Wait(_onlineTimeout) ? task.Result : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static RawTrustOutcome RunWinVerifyTrust(string filePath, RevocationCheckMode mode)
     {
         IntPtr filePathPtr = IntPtr.Zero;
         IntPtr fileInfoPtr = IntPtr.Zero;
         var actionGuid = WintrustActionGenericVerifyV2;
 
-        var provFlags = WtdRevocationCheckChainExcludeRoot;
-        if (cacheOnlyUrlRetrieval)
+        var (revocationChecks, provFlags) = mode switch
         {
-            provFlags |= WtdCacheOnlyUrlRetrieval;
-        }
+            RevocationCheckMode.CacheOnlyWholeChain => (
+                WtdRevokeWholeChain,
+                WtdRevocationCheckChainExcludeRoot | WtdCacheOnlyUrlRetrieval),
+            RevocationCheckMode.OnlineWholeChain => (
+                WtdRevokeWholeChain,
+                WtdRevocationCheckChainExcludeRoot),
+            RevocationCheckMode.OfflineChainNoRevocation => (
+                WtdRevokeNone,
+                WtdRevocationCheckNone | WtdCacheOnlyUrlRetrieval),
+            _ => (
+                WtdRevokeWholeChain,
+                WtdRevocationCheckChainExcludeRoot | WtdCacheOnlyUrlRetrieval),
+        };
 
         var wtd = new WinTrustData
         {
@@ -163,7 +264,7 @@ public sealed class AuthenticodeVerifier
             pPolicyCallbackData = IntPtr.Zero,
             pSIPClientData = IntPtr.Zero,
             dwUIChoice = WtdUiNone,
-            fdwRevocationChecks = WtdRevokeWholeChain,
+            fdwRevocationChecks = revocationChecks,
             dwUnionChoice = WtdChoiceFile,
             pFile = IntPtr.Zero,
             dwStateAction = WtdStateActionVerify,
@@ -335,7 +436,7 @@ public sealed class AuthenticodeVerifier
         _ => $"Authenticode verification failed (0x{unchecked((uint)errorCode):X8}).",
     };
 
-    private sealed record RawTrustOutcome(
+    internal sealed record RawTrustOutcome(
         int ErrorCode,
         string? LeafCommonName,
         string? LeafSubjectDn,

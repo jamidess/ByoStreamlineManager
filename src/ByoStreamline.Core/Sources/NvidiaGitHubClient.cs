@@ -197,7 +197,11 @@ public sealed partial class NvidiaGitHubClient : IDisposable
                     0,
                     null));
 
-                using var zipSession = _zipImporter.ImportFromZip(slZipPath, streamlineDlls, cancellationToken);
+                using var zipSession = _zipImporter.ImportFromZip(
+                    slZipPath,
+                    streamlineDlls,
+                    cancellationToken,
+                    stage => progress?.Report(new DownloadProgressReport(stage, null, 0, null)));
                 warnings.AddRange(zipSession.Warnings);
                 rejected.AddRange(zipSession.RejectedCandidates);
 
@@ -300,7 +304,11 @@ public sealed partial class NvidiaGitHubClient : IDisposable
                         progress,
                         cancellationToken).ConfigureAwait(false);
 
-                    using var zipSession = _zipImporter.ImportFromZip(dlssZipPath, missingViaRaw, cancellationToken);
+                    using var zipSession = _zipImporter.ImportFromZip(
+                        dlssZipPath,
+                        missingViaRaw,
+                        cancellationToken,
+                        stage => progress?.Report(new DownloadProgressReport(stage, null, 0, null)));
                     warnings.AddRange(zipSession.Warnings);
                     rejected.AddRange(zipSession.RejectedCandidates);
 
